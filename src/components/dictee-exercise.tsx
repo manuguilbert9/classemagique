@@ -21,6 +21,8 @@ import { UserContext } from '@/context/user-context';
 import { addScore, type ScoreDetail } from '@/services/scores';
 import { saveHomeworkResult } from '@/services/homework';
 import { ScoreTube } from '@/components/score-tube';
+import { profileForStudent } from '@/lib/homework-profiles';
+import { aUneFicheP2 } from '@/data/dictees/listes-cahier-p2';
 import {
   DICTEES_CE2,
   comparer,
@@ -65,7 +67,9 @@ export function DicteeExercise({ sessionId, onFinish }: DicteeExerciseProps) {
   const exigeant = niveau >= 2;
 
   const [choix, setChoix] = useState<string | null>(sessionId ?? null);
-  const session = useMemo(() => (choix ? getSession(choix, niveau) : null), [choix, niveau]);
+  const profil = student && profileForStudent(student);
+  const ficheComplete = profil ? profil.spelling !== 'B-' : niveau >= 2;
+  const session = useMemo(() => (choix ? getSession(choix, niveau, ficheComplete) : null), [choix, niveau, ficheComplete]);
   const copieDevoir = isHomework && session?.type === 'mots';
   const items = useMemo(
     () => copieDevoir ? session!.items.flatMap((mot) => [mot, mot, mot]) : session?.items ?? [],
@@ -207,7 +211,7 @@ export function DicteeExercise({ sessionId, onFinish }: DicteeExerciseProps) {
 
   // 2. Préparation : on présente la semaine avant de commencer.
   if (etape === 'preparation') {
-    const corpus = getCorpusPourNiveau(semaine, session.niveau);
+    const corpus = getCorpusPourNiveau(semaine, session.niveau, ficheComplete);
     return (
       <div className="w-full max-w-3xl mx-auto space-y-6">
         {onFinish && (
@@ -220,7 +224,7 @@ export function DicteeExercise({ sessionId, onFinish }: DicteeExerciseProps) {
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <Badge variant="secondary">Semaine {semaine.semaine}</Badge>
-              <Badge variant="secondary">Période {semaine.periode}</Badge>
+              <Badge variant="secondary">Période {aUneFicheP2(semaine.semaine) ? '2 · cahier' : semaine.periode}</Badge>
               <Badge>{session.typeLabel}</Badge>
               <Badge variant="outline">{libelleNiveau(session.niveau)}</Badge>
             </div>
@@ -244,7 +248,7 @@ export function DicteeExercise({ sessionId, onFinish }: DicteeExerciseProps) {
 
             <div>
               <h3 className="font-semibold mb-2 flex items-center gap-2">
-                <BookOpen className="h-4 w-4" /> Les mots de la semaine
+                <BookOpen className="h-4 w-4" /> {aUneFicheP2(semaine.semaine) ? 'Les expressions de ta fiche' : 'Les mots de la semaine'}
               </h3>
               <div className="flex flex-wrap gap-2">
                 {corpus.map((mot) => (
@@ -390,7 +394,7 @@ export function DicteeExercise({ sessionId, onFinish }: DicteeExerciseProps) {
   const saisieLongue = estUneSaisieLongue(session);
   const progression = ((index + (resultatCourant ? 1 : 0)) / items.length) * 100;
   /** Le corpus n'accompagne que le jour 1 : la dictée bilan se fait sans appui. */
-  const afficherCorpus = session.jour === 1;
+  const afficherCorpus = session.jour === 1 && !aUneFicheP2(semaine.semaine);
 
   return (
     <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -554,7 +558,7 @@ function SelecteurDeDictee({ onSelect }: { onSelect: (id: string) => void }) {
       <Accordion type="single" collapsible defaultValue="periode-1">
         {periodes.map((p) => (
           <AccordionItem key={p} value={`periode-${p}`}>
-            <AccordionTrigger className="text-xl font-headline">Période {p}</AccordionTrigger>
+            <AccordionTrigger className="text-xl font-headline">Période {p} de la méthode</AccordionTrigger>
             <AccordionContent className="space-y-3 pt-2">
               {DICTEES_CE2.filter((s) => s.periode === p).map((s) => (
                 <Card key={s.semaine} className="p-4">

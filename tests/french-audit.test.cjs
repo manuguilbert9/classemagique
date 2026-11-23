@@ -35,6 +35,24 @@ test('dictée insertion alignment and strict spelling cannot score 100 with extr
  assert.equal(comparer('été','ete',true).correct,false);
  assert.equal(comparer('été','ete',false).correct,true);
 });
+test('P2 copy, preparation and first-day dictation follow the same printed slip and assigned week', () => {
+ const { getSession, getSemaine, getCorpusPourNiveau, getMotsACopier, semaineCouranteDepuisDevoirs } = load('src/services/dictees.ts');
+ const { createPeriodPlan } = load('src/lib/homework-period.ts');
+ for (let week = 8; week <= 14; week++) {
+   const semaine = getSemaine(week);
+   const monday = createPeriodPlan(week, 1, {reading:'B', spelling:'B', maths:'B', support:'standard'});
+   assert.deepEqual(getMotsACopier(semaine, true), monday.spelling.words);
+   assert.deepEqual(getCorpusPourNiveau(semaine, 1, true), monday.spelling.words);
+   assert.deepEqual(getSession(`S${week}-J1`, 1, true).items, monday.spelling.words);
+   assert.deepEqual(getMotsACopier(semaine, false), semaine.jours[0].niveau1);
+   assert.deepEqual(getSession(`S${week}-J4`, 1, true).items, semaine.bilan.niveau1.phrases);
+ }
+ const assignments = [
+   { date: '2026-11-19', assignment: { orthographe: 'S10-J4' } },
+   { date: '2026-11-23', assignment: { plan: { week: 11 } } },
+ ];
+ assert.equal(semaineCouranteDepuisDevoirs(assignments, new Date('2026-11-22T23:30:00Z')), 11);
+});
 test('construction D never falls back to a short sentence; noun D differs from C', () => {
  const { generatePhrasesAConstruire } = load('src/lib/exercise-content/phrases.ts');
  for (const q of generatePhrasesAConstruire('D',30)) assert.ok(q.phrase.split(/\s+/).length>10);

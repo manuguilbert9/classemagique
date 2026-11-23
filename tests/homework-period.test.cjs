@@ -74,6 +74,36 @@ test('plans are independent across pupils and spelling retains the adapted S8 co
   assert.notEqual(b.reading.passage[0],'modification');
   assert.ok(b.spelling.words.includes('les enfants jouent'));
 });
+test('every reader prepares the complete S11 slip and writes one Thursday sentence from their course', () => {
+  const words = ['le ciel est dégagé', 'une lumière orangée', 'tu défiles doucement', 'au-dessus du paysage', 'ils déclinent', 'il brille désormais'];
+  const sentences = {B: 'Tu défiles doucement.', 'B+': 'La nacelle de la montgolfière s’élève lentement.', C: 'Désormais, j’observe le paysage dégagé.'};
+  for (const [spelling, sentence] of Object.entries(sentences)) {
+    const profiles = {reading: 'B', spelling, maths: 'B', support: 'standard'};
+    const monday = api.createPeriodPlan(11, 1, profiles);
+    assert.deepEqual(Array.from(monday.spelling.words), words);
+    assert.equal(monday.spelling.dictation, undefined);
+    assert.equal(api.createPeriodPlan(11, 4, profiles).spelling.dictation.text, sentence);
+    const transformation = api.createPeriodPlan(14, 4, profiles).spelling.dictation;
+    assert.notEqual(transformation.start, transformation.text);
+    assert.ok(transformation.start);
+  }
+});
+test('published defaults are aligned without replacing teacher edits or reopening an existing attempt', () => {
+  const {planForHomeworkFeedback, homeworkActivityKey} = load('src/lib/homework-responses.ts');
+  const current = api.createPeriodPlan(11, 1, {reading:'B', spelling:'B', maths:'B', support:'standard'});
+  const old = structuredClone(current);
+  old.spelling.words = ['le ciel', 'une lumière', 'le paysage'];
+  old.spelling.instruction = 'Observe un mot ou groupe de mots. Cache-le, épelle-le ou reconstruis-le, puis vérifie. Arrête au temps prévu.';
+  old.reading.title = 'Mon texte personnalisé';
+  const aligned = planForHomeworkFeedback(old);
+  assert.deepEqual(Array.from(aligned.spelling.words), Array.from(current.spelling.words));
+  assert.equal(aligned.reading, old.reading);
+  assert.equal(planForHomeworkFeedback(aligned), aligned);
+  assert.equal(planForHomeworkFeedback(old, {activityKey: homeworkActivityKey(old, 'spelling')}), old);
+  assert.deepEqual(Array.from(planForHomeworkFeedback(old, {activityKey: homeworkActivityKey(aligned, 'spelling')}).spelling.words), Array.from(current.spelling.words));
+  old.spelling.words[0] = 'le ciel bleu';
+  assert.equal(planForHomeworkFeedback(old), old);
+});
 test('printable homework contains the actual text, safe HTML and the active maths fallback', () => {
   const printer = fs.existsSync('src/lib/homework-print.ts') ? load('src/lib/homework-print.ts') : {};
   assert.equal(typeof printer.homeworkPrintHtml,'function');

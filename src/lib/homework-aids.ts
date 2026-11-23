@@ -70,6 +70,10 @@ function mathsAid(activity: HomeworkActivity, index: number): HomeworkAid {
 }
 
 export function homeworkAid(plan: HomeworkPlan, subject: HomeworkSubject, id: string): HomeworkAid {
+  if (subject === 'spelling' && id === 'dictation') return {
+    hint: 'Réécoute la phrase. Relis chaque groupe de mots et vérifie le verbe avec son sujet.',
+    checks: ['Ai-je commencé par une majuscule ?', 'Ai-je mis le point final ?'],
+  };
   if (subject === 'spelling' && /^word-\d+$/.test(id)) return { hint: 'Écoute le mot. Pense aux accents et aux lettres de la fin.', checks: ['Ai-je retrouvé tous les mots du groupe ?', 'Ai-je vérifié les accents et les marques du pluriel ?'] };
   const index = Number(id.slice(9));
   const activity = subject === 'maths' ? mathsForPlan(plan) : plan[subject];

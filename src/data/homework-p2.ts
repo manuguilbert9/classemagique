@@ -1,4 +1,4 @@
-import type { HomeworkProfile, HomeworkQuestion } from '../lib/homework-plan';
+import type { HomeworkProfile, HomeworkQuestion, HomeworkSpelling } from '../lib/homework-plan';
 
 type Reader = Exclude<HomeworkProfile, 'B-'>;
 export interface ReadingSeed {
@@ -6,9 +6,9 @@ export interface ReadingSeed {
   title: string;
   passages: Record<Reader, string[]>;
   questions: Record<Reader, [HomeworkQuestion, HomeworkQuestion]>;
-  base: string[];
-  short: string[];
-  extension: string[];
+  /** Ancienne liste réduite, pour reconnaître les devoirs déjà enregistrés. */
+  legacyShort: string[];
+  thursday: Record<Reader, NonNullable<HomeworkSpelling['dictation']>>;
   agreement: HomeworkQuestion;
 }
 const q = (prompt: string, answer: string, hint: string): HomeworkQuestion => ({ prompt, answer, hint });
@@ -26,9 +26,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Que préparent Lila et son papa ?', 'Une compote.', 'Cherche ce qui se passe à la maison.'), q('Pourquoi son papa porte-t-il le panier ?', 'Le panier est trop lourd pour Lila.', 'Cherche la difficulté de Lila.')],
       C: [q('Raconte le trajet des pommes du jardin à la cuisine.', 'Lila les ramasse, les met dans le panier ; son papa le porte et ils préparent une compote.', 'Retrouve les actions dans leur ordre.'), q('Pourquoi Lila remercie-t-elle son papa ? Cite un indice.', 'Il l’aide à porter le panier trop lourd ; aucun fruit ne reste dans le jardin.', 'Relie la difficulté de Lila à la dernière phrase.')],
     },
-    short: ['la campagne', 'les enfants jouent'],
-    base: ['des journées joyeuses', 'à travers la campagne', 'les enfants jouent'],
-    extension: ['un délicieux gâteau', 'les noix', 'ils aident', 'Nous préparons une délicieuse salade aux noix.'],
+    legacyShort: ['la campagne', 'les enfants jouent'],
+    thursday: {
+      B: { text: 'Nous jouons dans le jardin.' },
+      'B+': { text: 'Dans l’après-midi, nous pédalons à travers la campagne.' },
+      C: { text: 'Nous préparons une délicieuse salade aux noix.' },
+    },
     agreement: q('Dans « les enfants jouent », pourquoi le verbe se termine-t-il par -ent ?', 'Le sujet « les enfants » est au pluriel ; le verbe s’écrit jouent.', 'Remplace les enfants par ils.'),
   },
   9: {
@@ -41,9 +44,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Quel problème rencontre Sami ?', 'Il ne voit pas la scène.', 'Relis le début.'), q('Pourquoi voit-il mieux à la nouvelle place ?', 'Le grand adulte n’est plus devant lui.', 'Relie les deux dernières phrases au début.')],
       C: [q('Comment Lila résout-elle le problème de Sami ?', 'Elle lui montre une place devant, où il voit les musiciens.', 'Explique le problème puis l’action de Lila.'), q('Que peut signifier le pouce levé de Sami ? Justifie.', 'Il montre que tout va bien ou remercie Lila : maintenant, il voit la scène.', 'Compare sa situation avant et après le changement de place.')],
     },
-    short: ['la salle', 'la musique', 'les fans'],
-    base: ['la salle de concert', 'les fans impatients', 'il ovationne', 'les musiciens entrent'],
-    extension: ['un solo endiablé', 'tu joues de la guitare'],
+    legacyShort: ['la salle', 'la musique', 'les fans'],
+    thursday: {
+      B: { text: 'Les musiciens entrent.' },
+      'B+': { text: 'Les projecteurs s’allument en rythme.' },
+      C: { text: 'Le guitariste démarre un solo endiablé.' },
+    },
     agreement: q('Pourquoi écrit-on « les musiciens entrent » avec -ent ?', 'Plusieurs musiciens entrent ; le sujet peut être remplacé par ils.', 'Qui entre ? Un musicien ou plusieurs ?'),
   },
   10: {
@@ -56,9 +62,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Pourquoi doivent-ils recommencer ensemble ?', 'Sami allait trop vite ; ils doivent jouer au même rythme.', 'Compare les actions de Sami et de Lila.'), q('Comment Lila aide-t-elle Sami ?', 'Elle lui donne un rythme en frappant doucement dans ses mains.', 'Cherche ce que Sami suit.')],
       C: [q('Explique la difficulté, l’aide et le résultat.', 'Sami joue trop vite ; Lila lui donne un rythme ; il réussit à jouer avec les autres.', 'Appuie-toi sur le début, le milieu et la fin.'), q('Quelle phrase montre qu’ils jouent maintenant ensemble ?', '« Le tambour et les mains s’arrêtent au même moment. »', 'Cherche un événement qui se produit au même instant.')],
     },
-    short: ['la musique', 'le piano', 'un cours'],
-    base: ['un cours de musique', 'elles récupèrent', 'sous la direction', 'ils interprètent'],
-    extension: ["j'écoute avec attention", 'il corrige'],
+    legacyShort: ['la musique', 'le piano', 'un cours'],
+    thursday: {
+      B: { text: 'Les élèves jouent.' },
+      'B+': { text: 'Les élèves se préparent à jouer du piano.' },
+      C: { text: 'Le professeur encourage ses élèves.' },
+    },
     agreement: q('Dans « elles récupèrent », qui fait l’action ?', 'Elles : plusieurs personnes. Le verbe porte -ent.', 'Observe le pronom placé devant le verbe.'),
   },
   11: {
@@ -71,9 +80,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Où se trouve Lila ?', 'Dans la montgolfière.', 'Relis le début.'), q('Comment les deux amis se saluent-ils ?', 'Sami agite son foulard et Lila lui fait un signe.', 'Retrouve les deux gestes.')],
       C: [q('Décris ce que Lila voit depuis la montgolfière.', 'Les champs, le foulard rouge et la rivière.', 'Cherche les éléments du paysage et le signe de Sami.'), q('Pourquoi les gestes sont-ils utiles pour se parler ici ?', 'Lila est trop loin pour entendre Sami, mais elle voit encore son foulard.', 'Compare ce qu’elle peut voir et entendre.')],
     },
-    short: ['le ciel', 'une lumière', 'le paysage'],
-    base: ['le ciel est dégagé', 'une lumière orangée', 'tu défiles doucement', 'au-dessus du paysage'],
-    extension: ['ils déclinent', 'il brille désormais'],
+    legacyShort: ['le ciel', 'une lumière', 'le paysage'],
+    thursday: {
+      B: { text: 'Tu défiles doucement.' },
+      'B+': { text: 'La nacelle de la montgolfière s’élève lentement.' },
+      C: { text: 'Désormais, j’observe le paysage dégagé.' },
+    },
     agreement: q('Pourquoi écrit-on « une lumière orangée » avec un e à orangée ?', 'L’adjectif s’accorde avec lumière, un nom féminin.', 'Observe le déterminant une.'),
   },
   12: {
@@ -88,9 +100,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Où Sami veut-il placer son étoile ?', 'En haut du sapin.', 'Relis la quatrième phrase.'), q('Pourquoi Lila range-t-elle l’étoile dans un sac ?', 'Pour la protéger.', 'Relis la fin.')],
       C: [q('Quelle différence y a-t-il entre un artisan et un simple revendeur dans ce texte ?', 'L’artisan fabrique lui-même les objets qu’il vend.', 'Relis la phrase qui définit artisan.'), q('Retrouve deux façons de protéger un objet fragile.', 'L’envelopper ou le placer dans une boîte.', 'Cherche le passage sur le transport.')],
     },
-    short: ['le marché de Noël', 'une guirlande', 'ils chantent'],
-    base: ['ils installent', 'le marché de Noël', 'une guirlande hivernale', 'les passants regardent', 'ils chantent'],
-    extension: ['des châtaignes grillées', 'tu prépares'],
+    legacyShort: ['le marché de Noël', 'une guirlande', 'ils chantent'],
+    thursday: {
+      B: { text: 'Les enfants regardent les cadeaux.' },
+      'B+': { text: 'Les enfants regardent les gâteaux à la cannelle.' },
+      C: { text: 'Les lutins préparent des châtaignes grillées.' },
+    },
     agreement: q('Dans « les passants regardent », pourquoi regardent se termine-t-il par -ent ?', 'Le sujet les passants est au pluriel, comme ils.', 'Trouve qui regarde.'),
   },
   13: {
@@ -105,9 +120,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Quel dessin Sami trouve-t-il sur le plan ?', 'Le dessin du parc.', 'Relis la troisième phrase.'), q('Comment le parc les aide-t-il à trouver la bibliothèque ?', 'La bibliothèque est juste à côté du parc.', 'Relie les deux lieux.')],
       C: [q('À quoi sert la légende d’un plan ?', 'À expliquer le sens des symboles.', 'Cherche le mot légende.'), q('Pourquoi ne choisit-on pas toujours le chemin le plus court ?', 'Un autre trajet peut être plus pratique pour traverser aux passages pour piétons.', 'Relis la dernière phrase et donne un exemple.')],
     },
-    short: ['la rue', 'des croissants', "j'observe"],
-    base: ["j'observe", 'les animations de rue', 'tout autour de moi', 'des croissants chauds', 'est-ce que'],
-    extension: ['ils traversent', 'sans prêter attention'],
+    legacyShort: ['la rue', 'des croissants', "j'observe"],
+    thursday: {
+      B: { start: 'Je marche dans la ville.', text: 'Je ne marche pas dans la ville.' },
+      'B+': { start: 'Aujourd’hui, je marche en ville et je profite des animations.', text: 'Aujourd’hui, je ne marche pas en ville et je ne profite pas des animations.' },
+      C: { start: 'Ces routes traversent la ville.', text: 'Ces routes ne traversent pas la ville.' },
+    },
     agreement: q('Dans « des croissants chauds », pourquoi chauds prend-il un s ?', 'Il s’accorde avec croissants, masculin pluriel.', 'Observe des et la fin du nom croissants.'),
   },
   14: {
@@ -122,9 +140,12 @@ export const HOMEWORK_READINGS: Record<number, ReadingSeed> = {
       'B+': [q('Où Sami place-t-il le panier ?', 'Dans un endroit calme.', 'Relis la troisième phrase.'), q('Pourquoi Sami attend-il avant de jouer ?', 'Le chat dort ; il le laisse se reposer.', 'Relie les deux dernières phrases.')],
       C: [q('Cite trois besoins d’un animal présentés dans le texte.', 'Une nourriture adaptée, de l’eau propre et un lieu calme pour se reposer.', 'Relis les premières phrases.'), q('Pourquoi faut-il connaître l’animal dont on s’occupe ?', 'Les besoins varient selon l’espèce et l’âge ; les mêmes soins ne conviennent pas à tous.', 'Appuie-toi sur la comparaison du chien et du poisson.')],
     },
-    short: ['un animal', 'tu aimes', 'un panier'],
-    base: ['un animal de compagnie', 'prendre soin de lui', 'tu aimes', 'ils demandent', 'préfères-tu', 'son bien-être'],
-    extension: ['un panier douillet', 'nous avons besoin'],
+    legacyShort: ['un animal', 'tu aimes', 'un panier'],
+    thursday: {
+      B: { start: 'Je souhaite un poisson.', text: 'Nous souhaitons un poisson.' },
+      'B+': { start: 'Je souhaite adopter une lapine et des poissons rouges.', text: 'Nous souhaitons adopter une lapine et des poissons rouges.' },
+      C: { start: 'Les chiens ont besoin d’un panier douillet.', text: 'Le chien a besoin d’un panier douillet.' },
+    },
     agreement: q('Dans « ils demandent », pourquoi le verbe se termine-t-il par -ent ?', 'Le sujet ils est à la troisième personne du pluriel.', 'Compare il demande et ils demandent.'),
   },
 };

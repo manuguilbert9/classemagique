@@ -1,6 +1,7 @@
 'use client';
 
 import { DICTEES_CE2, DICTEE_TYPE_LABELS, DICTEE_TYPE_OBJECTIFS } from '@/data/dictees';
+import { listeCahierP2 } from '@/data/dictees/listes-cahier-p2';
 import type { DicteeNiveau, DicteeSemaine, DicteeType } from '@/data/dictees';
 import type { SkillLevel } from '@/lib/skills';
 
@@ -80,7 +81,8 @@ export function parseSessionId(
  */
 export function getSession(
   id: string,
-  niveau: DicteeNiveau
+  niveau: DicteeNiveau,
+  ficheComplete = niveau >= 2
 ): DicteeSession | null {
   const parsed = parseSessionId(id);
   if (!parsed) return null;
@@ -91,7 +93,8 @@ export function getSession(
   if (parsed.jour === 1) {
     const jour1 = semaine.jours.find((j) => j.jour === 1);
     if (!jour1) return null;
-    const items = niveau >= 2 ? [...jour1.niveau1, ...jour1.niveau2] : [...jour1.niveau1];
+    const items = listeCahierP2(semaine.semaine, ficheComplete)
+      ?? (niveau >= 2 ? [...jour1.niveau1, ...jour1.niveau2] : [...jour1.niveau1]);
     return {
       id: formatSessionId(semaine.semaine, 1),
       semaine,
@@ -130,7 +133,9 @@ export function getSession(
 }
 
 /** Le corpus lexical de la semaine, limité au niveau de l'élève. */
-export function getCorpusPourNiveau(semaine: DicteeSemaine, niveau: DicteeNiveau): string[] {
+export function getCorpusPourNiveau(semaine: DicteeSemaine, niveau: DicteeNiveau, ficheComplete = niveau >= 2): string[] {
+  const fiche = listeCahierP2(semaine.semaine, ficheComplete);
+  if (fiche) return fiche;
   const entries =
     niveau >= 2 ? [...semaine.corpus.niveau1, ...semaine.corpus.niveau2] : semaine.corpus.niveau1;
   return entries.map((e) => (e.temps ? `${e.mot} (${e.temps})` : e.mot));
@@ -233,7 +238,9 @@ export function comparer(
  * (« les grains, les graines », « lumineux/lumineuse ») pour n'avoir qu'un mot
  * ou groupe de mots par étiquette.
  */
-export function getMotsACopier(semaine: DicteeSemaine): string[] {
+export function getMotsACopier(semaine: DicteeSemaine, ficheComplete = false): string[] {
+  const fiche = listeCahierP2(semaine.semaine, ficheComplete);
+  if (fiche) return fiche;
   const mots = semaine.corpus.niveau1
     .flatMap((entree) => entree.mot.split(/[,/]/))
     .map((mot) => mot.trim())
@@ -247,15 +254,16 @@ export function getMotsACopier(semaine: DicteeSemaine): string[] {
  * prochaine à venir. Renvoie null si le groupe n'a aucune dictée programmée.
  */
 export function semaineCouranteDepuisDevoirs(
-  devoirs: { date: string; assignment: { orthographe?: string | null } }[],
+  devoirs: { date: string; assignment: { orthographe?: string | null; plan?: { week: number } | null } }[],
   aujourdhui: Date = new Date()
 ): number | null {
-  const jour = aujourdhui.toISOString().slice(0, 10);
+  const jour = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(aujourdhui);
 
   const programmees = devoirs
     .map((d) => {
       const seance = d.assignment.orthographe ? parseSessionId(d.assignment.orthographe) : null;
-      return seance ? { date: d.date, semaine: seance.semaine } : null;
+      const semaine = d.assignment.plan?.week ?? seance?.semaine;
+      return semaine ? { date: d.date, semaine } : null;
     })
     .filter((d): d is { date: string; semaine: number } => d !== null)
     .sort((a, b) => a.date.localeCompare(b.date));

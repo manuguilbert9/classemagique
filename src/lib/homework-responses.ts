@@ -1,16 +1,24 @@
 import { FEEDBACK_LABELS, type HomeworkAnswerReview, type HomeworkFeedback, type HomeworkFeedbackStatus, type HomeworkPlan, type HomeworkSubject } from './homework-plan';
-import { mathsForPlan } from './homework-period';
+import { alignPublishedSpelling, mathsForPlan } from './homework-period';
 import { homeworkReviewResolved } from './homework-correction';
 
 export const HOMEWORK_SUBJECT_LABELS:Record<HomeworkSubject,string>={reading:'Lecture',spelling:'Dyna-Mots',maths:'Maths'};
 export function responseFields(plan:HomeworkPlan,subject:HomeworkSubject):{id:string;prompt:string}[]{
   const activity=subject==='maths'?mathsForPlan(plan):plan[subject];
   if(!activity)return [];
-  const words=subject==='spelling'?(plan.spelling?.words??[]).map((word,i)=>({id:`word-${i}`,prompt:`Mot ${i+1} : ${word}`})):[];
+  const dictation = plan.spelling?.dictation;
+  const words = subject !== 'spelling' ? [] : dictation
+    ? [{ id: 'dictation', prompt: `Phrase dictée : ${dictation.text}` }]
+    : (plan.spelling?.words ?? []).map((word,i)=>({id:`word-${i}`,prompt:`Mot ${i+1} : ${word}`}));
   return [...words,...activity.questions.map((q,i)=>({id:`question-${i}`,prompt:q.prompt}))];
 }
 export function homeworkActivityKey(plan:HomeworkPlan,subject:HomeworkSubject):string{
   return JSON.stringify({subject,fields:responseFields(plan,subject),passage:subject==='reading'?plan.reading.passage:[],adultText:subject==='reading'?plan.reading.adultText??'':''});
+}
+/** Un élève qui a déjà répondu garde sa séance et ses validations. */
+export function planForHomeworkFeedback(plan: HomeworkPlan, spellingFeedback?: HomeworkFeedback): HomeworkPlan {
+  if (spellingFeedback?.activityKey === homeworkActivityKey(plan, 'spelling')) return plan;
+  return alignPublishedSpelling(plan);
 }
 export function homeworkSubjectCompleted(plan:HomeworkPlan,subject:HomeworkSubject,saved?:HomeworkFeedback):boolean{
   return saved?.completion==='completed'&&saved.activityKey===homeworkActivityKey(plan,subject)&&responseFields(plan,subject).every(field=>saved.responses?.some(r=>r.id===field.id&&r.answer.trim().length>0&&(!saved.guided||homeworkReviewResolved(plan,subject,r.id,r.answer,r.review))));

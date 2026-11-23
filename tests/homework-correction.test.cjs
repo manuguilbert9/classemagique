@@ -4,11 +4,11 @@ const period=load('src/lib/homework-period.ts');const responses=load('src/lib/ho
 const api=fs.existsSync('src/lib/homework-correction.ts')?load('src/lib/homework-correction.ts'):{};
 const plan=(profile='B',week=8,day=4)=>period.createPeriodPlan(week,day,{reading:profile,spelling:profile,maths:profile,support:'standard'});
 test('spelling feedback checks accents and word endings without penalizing apostrophe typography',()=>{
- assert.equal(typeof api.checkHomeworkAnswer,'function');const p=plan();
- assert.equal(api.checkHomeworkAnswer(p,'spelling','word-1','les enfants joue').outcome,'retry');
- assert.equal(api.checkHomeworkAnswer(p,'spelling','word-1','Les enfants jouent.').outcome,'correct');
- const c=plan('C');assert.equal(api.checkHomeworkAnswer(c,'spelling','word-3','un delicieux gateau').outcome,'retry');
- const city=plan('B+',13);assert.equal(api.checkHomeworkAnswer(city,'spelling','word-0','j’observe').outcome,'correct');
+ assert.equal(typeof api.checkHomeworkAnswer,'function');const p=plan('B',8,1);
+ assert.equal(api.checkHomeworkAnswer(p,'spelling','word-2','les enfants joue').outcome,'retry');
+ assert.equal(api.checkHomeworkAnswer(p,'spelling','word-2','Les enfants jouent.').outcome,'correct');
+ const c=plan('C',8,1);assert.equal(api.checkHomeworkAnswer(c,'spelling','word-3','un delicieux gateau').outcome,'retry');
+ const city=plan('B+',13,1);assert.equal(api.checkHomeworkAnswer(city,'spelling','word-0','j’observe').outcome,'correct');
 });
 test('maths verifies values and labeled quantities, including reversed presentation and zero',()=>{
  assert.equal(typeof api.checkHomeworkAnswer,'function');const p=plan();

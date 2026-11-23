@@ -1,6 +1,7 @@
 import { HOMEWORK_READINGS } from '../data/homework-p2';
+import { listeCahierP2 } from '../data/dictees/listes-cahier-p2';
 import { HOMEWORK_MATHS, mathsRevision } from '../data/homework-maths-p2';
-import type { HomeworkPlan, HomeworkProfiles, HomeworkProfile, HomeworkActivity } from './homework-plan';
+import type { HomeworkPlan, HomeworkProfiles, HomeworkProfile, HomeworkActivity, HomeworkSpelling } from './homework-plan';
 
 export function parisDate(now = new Date()): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -22,16 +23,40 @@ export function periodDates(from = '2026-11-03') {
   return dates;
 }
 
-/** Le cadrage nominatif récent définit les parcours de devoirs, pas les niveaux scolaires généraux. */
-export function profileForStudent(student: { name: string; groupId?: string }): HomeworkProfiles | null {
-  if (!student.groupId) return null;
-  const name = student.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const roster: Record<string, HomeworkProfile> = {
-    matteo: 'B-', helena: 'B', telyann: 'B', youssouf: 'B', leo: 'B', noham: 'B', jessy: 'B', ismael: 'B',
-    mathis: 'B+', nolan: 'B+', stelina: 'C', emma: 'C', lenny: 'C', nessa: 'C', axelle: 'C', julie: 'C',
+export { profileForStudent } from './homework-profiles';
+
+function spellingForWeek(week: number, day: 1 | 4, profile: HomeworkProfile): HomeworkSpelling | null {
+  if (profile === 'B-') return null;
+  const seed = HOMEWORK_READINGS[week];
+  const words = listeCahierP2(week, true)!;
+  const dictation = day === 4 ? seed.thursday[profile] : undefined;
+  return {
+    title: `Dyna-Mots · ${seed.theme}`,
+    minutes: profile === 'C' ? 5 : 3,
+    instruction: dictation
+      ? 'Écoute la phrase du jeudi. Tu peux la réécouter avant de l’écrire.'
+      : 'Prépare ta fiche du cahier. Lis chaque expression, cache-la, puis écris-la de mémoire.',
+    words,
+    ...(dictation ? { dictation: { ...dictation } } : {}),
+    questions: [],
   };
-  const profile = roster[name];
-  return profile ? { reading: profile, spelling: profile, maths: name === 'axelle' ? 'B+' : profile, support: ['leo', 'helena'].includes(name) ? 'syllabes' : 'standard' } : null;
+}
+
+/** Reconnaît seulement le contenu livré par l’ancien générateur. */
+export function alignPublishedSpelling(plan: HomeworkPlan): HomeworkPlan {
+  const old = plan.spelling;
+  const profile = plan.profiles.spelling;
+  const seed = HOMEWORK_READINGS[plan.week];
+  if (!seed || !old || old.dictation || profile === 'B-') return plan;
+  const legacyWords = profile === 'B' ? seed.legacyShort : listeCahierP2(plan.week, profile === 'C');
+  const legacyInstruction = plan.day === 1
+    ? 'Observe un mot ou groupe de mots. Cache-le, épelle-le ou reconstruis-le, puis vérifie. Arrête au temps prévu.'
+    : 'Cache les mots et essaie de les retrouver. Vérifie, puis revois ceux qui résistent. Le bilan se fait en classe.';
+  const expected = plan.day === 4 ? [seed.agreement] : [];
+  if (old.instruction !== legacyInstruction || old.title !== `Dyna-Mots · ${seed.theme}` ||
+      JSON.stringify(old.words) !== JSON.stringify(legacyWords) || old.questions.length !== expected.length ||
+      !old.questions.every((q, i) => q.prompt === expected[i].prompt && q.answer === expected[i].answer && q.hint === expected[i].hint)) return plan;
+  return { ...plan, spelling: { ...spellingForWeek(plan.week, plan.day, profile)!, minutes: old.minutes } };
 }
 
 export function createPeriodPlan(week: number, day: 1 | 4, profiles: HomeworkProfiles): HomeworkPlan {
@@ -51,12 +76,7 @@ export function createPeriodPlan(week: number, day: 1 | 4, profiles: HomeworkPro
     passage: seed.passages[profiles.reading as 'B' | 'B+' | 'C'],
     questions: [seed.questions[profiles.reading as 'B' | 'B+' | 'C'][day === 1 ? 0 : 1]],
   };
-  const spelling = profiles.spelling === 'B-' ? null : {
-    title: `Dyna-Mots · ${seed.theme}`, minutes: profiles.spelling === 'C' ? 5 : 3,
-    instruction: day === 1 ? 'Observe un mot ou groupe de mots. Cache-le, épelle-le ou reconstruis-le, puis vérifie. Arrête au temps prévu.' : 'Cache les mots et essaie de les retrouver. Vérifie, puis revois ceux qui résistent. Le bilan se fait en classe.',
-    words: profiles.spelling === 'B' ? seed.short : profiles.spelling === 'C' ? [...seed.base, ...seed.extension] : seed.base,
-    questions: day === 4 ? [seed.agreement] : [],
-  };
+  const spelling = spellingForWeek(week, day, profiles.spelling);
   const maths = { ...HOMEWORK_MATHS[profiles.maths][week - 8][day === 1 ? 0 : 1], minutes: profiles.maths === 'B-' ? 3 : profiles.maths === 'C' ? 5 : 4, tokens: profiles.maths === 'B-' || profiles.maths === 'B' };
   if (maths.prerequisite) maths.fallback = { ...mathsRevision(profiles.maths, week), minutes: maths.minutes };
   const slot = periodDates('2026-11-02').find(d => d.week === week && d.day === day)!;
@@ -86,6 +106,8 @@ export function validHomeworkPlan(value: unknown): value is HomeworkPlan {
   if(![plan.profiles.reading,plan.profiles.spelling,plan.profiles.maths].every(p=>['B-','B','B+','C'].includes(p))||!['standard','syllabes'].includes(plan.profiles.support))return false;
   if(!activity(plan.reading)||!texts(plan.reading?.passage)||!['code','text'].includes(plan.reading.mode)||!activity(plan.maths)||typeof plan.maths.introduced!=='boolean')return false;
   if(plan.spelling!==null&&(!activity(plan.spelling)||!texts(plan.spelling?.words)))return false;
+  const dictation = plan.spelling?.dictation;
+  if (dictation !== undefined && (!dictation || !text(dictation.text) || (dictation.start !== undefined && !text(dictation.start)))) return false;
   if(!plan.maths.introduced&&!activity(plan.maths.fallback))return false;
   return Number.isFinite(plan.maxMinutes)&&plan.maxMinutes<=15&&plan.maxMinutes>=plan.reading.minutes+(plan.spelling?.minutes??0)+plan.maths.minutes;
 }

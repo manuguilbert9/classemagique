@@ -13,7 +13,12 @@ export interface HomeworkReading extends HomeworkActivity {
   mode: 'text' | 'code';
   adultText?: string;
 }
-export interface HomeworkSpelling extends HomeworkActivity { words: string[] }
+export interface HomeworkSpelling extends HomeworkActivity {
+  /** Expressions de la fiche distribuée, dans l’ordre du cahier. */
+  words: string[];
+  /** Au jeudi, seule cette phrase est à écrire. */
+  dictation?: { text: string; start?: string };
+}
 export interface HomeworkMaths extends HomeworkActivity {
   prerequisite?: string;
   introduced: boolean;

@@ -15,10 +15,12 @@ import { saveHomeworkFeedbackBatch } from '@/services/homework-feedback';
 import { homeworkQuestion, homeworkReviewCurrent, homeworkReviewResolved, recordHomeworkCheck } from '@/lib/homework-correction';
 import { buildHomeworkFeedback, homeworkActivityKey, homeworkSubjectCompleted, responseFields } from '@/lib/homework-responses';
 
-function Speak({ text, label = 'Écouter la consigne', onListen }: { text: string; label?: string; onListen?: () => void }) {
+function Speak({ text, label = 'Écouter la consigne', onListen, adultFallback }: { text: string; label?: string; onListen?: () => void; adultFallback?: boolean }) {
   const [supported, setSupported] = useState(false);
   useEffect(() => { setSupported('speechSynthesis' in window); }, []);
-  if (!supported) return null;
+  if (!supported) return adultFallback
+    ? <details className="rounded-lg border p-3"><summary>Sans audio, un adulte peut me dicter la phrase</summary><p className="mt-2">{text}</p></details>
+    : null;
   return <Button variant="outline" size="sm" className="min-h-11 whitespace-normal" onClick={() => {
     window.speechSynthesis.cancel();
     const voice = new SpeechSynthesisUtterance(text);
@@ -35,13 +37,13 @@ export function HomeworkPlanCard(props: HomeworkPlanCardProps) {
   return <HomeworkPlanContent key={`${props.studentId}/${props.date}/${props.readOnly}/${JSON.stringify(props.plan)}`} {...props} />;
 }
 
-const SESSION_NAMES: Record<HomeworkSubject, string> = { reading: 'Lecture', spelling: 'Mots', maths: 'Maths' };
 const SESSION_ICONS = { reading: BookOpen, spelling: BrainCircuit, maths: Calculator };
 const SESSION_COLORS = { reading: 'border-sky-200 bg-sky-50 text-sky-950', spelling: 'border-violet-200 bg-violet-50 text-violet-950', maths: 'border-amber-200 bg-amber-50 text-amber-950' };
 type Answers = Record<HomeworkSubject, Record<string, string>>;
 type Reviews = Record<HomeworkSubject, Record<string, HomeworkAnswerReview>>;
 
 function HomeworkPlanContent({ plan, date, studentId, feedback = [], onFeedback, readOnly = false }: HomeworkPlanCardProps) {
+  const sessionNames = { reading: 'Lecture', spelling: plan.spelling?.dictation ? 'Dictée de phrase' : 'Fiche de dictée', maths: 'Maths' };
   const subjects: HomeworkSubject[] = plan.spelling ? ['reading', 'spelling', 'maths'] : ['reading', 'maths'];
   const preview = readOnly || !studentId;
   const maths = mathsForPlan(plan);
@@ -151,14 +153,18 @@ function HomeworkPlanContent({ plan, date, studentId, feedback = [], onFeedback,
         const minutes = subject === 'maths' ? maths.minutes : plan[subject]!.minutes;
         const action = done ? 'Revoir' : started ? 'Reprendre' : 'Lancer';
         return <section key={subject} className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 rounded-2xl border p-4 sm:flex sm:flex-col sm:items-start sm:gap-4 sm:p-5 ${SESSION_COLORS[subject]}`}>
-          <Icon className="row-span-2 h-7 w-7 shrink-0" aria-hidden="true" /><div><h4 className="font-headline text-xl sm:text-2xl">{SESSION_NAMES[subject]}</h4><p className="mt-1 text-sm">{subject === 'spelling' ? 'Dyna-Mots · ' : ''}{minutes} min</p></div>
+          <Icon className="row-span-2 h-7 w-7 shrink-0" aria-hidden="true" /><div><h4 className="font-headline text-xl sm:text-2xl">{sessionNames[subject]}</h4><p className="mt-1 text-sm">{subject === 'spelling' ? 'Dyna-Mots · ' : ''}{minutes} min</p></div>
           <p className="col-start-2 row-start-2 text-sm">{done ? saved[subject]?.status === 'retry' ? 'Terminée · à reprendre avec le maître' : 'Session terminée' : started ? dirty(subject) ? 'En cours · à enregistrer' : 'En cours · enregistrée' : 'Prêt à commencer'}</p>
-          <Button className="col-start-3 row-span-2 row-start-1 min-h-12 px-3 sm:mt-auto sm:w-full" aria-label={`${action} la session ${SESSION_NAMES[subject]}`} onClick={() => launch(subject)}>{done ? <Check className="mr-1 h-4 w-4" /> : <ArrowRight className="mr-1 h-4 w-4" />}{action}</Button>
+          {subject === 'spelling' && plan.spelling && <details className="col-span-full w-full text-sm">
+            <summary className="cursor-pointer py-2">Relire ma liste avant de commencer</summary>
+            <ul className="list-disc space-y-1 pl-5">{plan.spelling.words.map((word, i) => <li key={i}>{word}</li>)}</ul>
+          </details>}
+          <Button className="col-start-3 row-span-2 row-start-1 min-h-12 px-3 sm:mt-auto sm:w-full" aria-label={`${action} la session ${sessionNames[subject]}`} onClick={() => launch(subject)}>{done ? <Check className="mr-1 h-4 w-4" /> : <ArrowRight className="mr-1 h-4 w-4" />}{action}</Button>
         </section>;
       })}</div>
       <p className="text-sm text-muted-foreground">Tu peux dicter tes réponses à un adulte qui les écrit pour toi. Tes réponses sont enregistrées à chaque validation.</p>
-    </> : <section className="space-y-5" aria-label={`Session ${SESSION_NAMES[active]}`}>
-      <div className={`rounded-xl border p-4 ${SESSION_COLORS[active]}`}><h3 ref={heading} tabIndex={-1} className="font-headline text-2xl outline-none">{SESSION_NAMES[active]} · {step < 0 ? 'Je découvre le texte' : step >= fields.length ? 'Mon bilan' : `Étape ${step + 1} sur ${fields.length}`}</h3><p className="mt-1 text-sm">{reviewedCount}/{fields.length} réponses vérifiées</p></div>
+    </> : <section className="space-y-5" aria-label={`Session ${sessionNames[active]}`}>
+      <div className={`rounded-xl border p-4 ${SESSION_COLORS[active]}`}><h3 ref={heading} tabIndex={-1} className="font-headline text-2xl outline-none">{sessionNames[active]} · {step < 0 ? 'Je découvre le texte' : step >= fields.length ? 'Mon bilan' : `Étape ${step + 1} sur ${fields.length}`}</h3><p className="mt-1 text-sm">{reviewedCount}/{fields.length} réponses vérifiées</p></div>
       {step < 0 ? <><p>{plan.reading.instruction}</p><Speak text={plan.reading.instruction} />{readingText}<Button className="min-h-12" onClick={() => move(0)}>J’ai lu, je réponds<ArrowRight className="ml-2 h-4 w-4" /></Button></> : step >= fields.length ? <>
         <p className="text-lg">Tu as vérifié les réponses de cette session.</p>
         {fields.some(f => reviews[active][f.id]?.outcome === 'to-review') && <p className="rounded-lg bg-amber-50 p-3 text-amber-950">Tu as demandé de l’aide pour certaines réponses. Le maître pourra les reprendre avec toi.</p>}
@@ -167,10 +173,13 @@ function HomeworkPlanContent({ plan, date, studentId, feedback = [], onFeedback,
       </> : question && <>
         {active === 'reading' && <details className="rounded-lg border p-3"><summary className="cursor-pointer py-1 font-medium">Relire le texte</summary><div className="mt-3">{readingText}</div></details>}
         {step === 0 && active !== 'reading' && <div className="space-y-2"><p>{activity?.instruction}</p><Speak text={activity?.instruction ?? ''} /></div>}
-        {question.word && !hidden ? <div className="space-y-4"><p>Observe le mot ou le groupe de mots. Dis-le et mémorise ses lettres.</p><p className="rounded-xl bg-violet-50 p-5 font-exercise text-3xl leading-relaxed text-violet-950">{question.answer}</p><Speak text={question.answer} label="Écouter le mot" /><Button className="min-h-12" onClick={() => { setHidden(true); setTimeout(() => input.current?.focus(), 0); }}>Cacher et écrire</Button></div> : <>
-          <p className="font-exercise text-xl leading-relaxed">{question.prompt}</p>
-          <Speak text={question.word ? question.answer : question.prompt} label={question.word ? 'Écouter le mot' : 'Écouter la question'} />
-          <label className="block font-medium">{question.word ? 'Mon essai' : 'Ma réponse'}{question.word ? <Input ref={input} aria-label="Mon essai" value={answer} onChange={e => { setAnswers(old => ({ ...old, [active]: { ...old[active], [field.id]: e.target.value } })); setNotice(null); }} disabled={busy} maxLength={2000} autoComplete="off" autoCorrect="off" spellCheck={false} className="mt-2 h-12 bg-white text-xl text-slate-900" /> : <Textarea ref={input} aria-label="Ma réponse" value={answer} onChange={e => { setAnswers(old => ({ ...old, [active]: { ...old[active], [field.id]: e.target.value } })); setNotice(null); }} disabled={busy} maxLength={2000} rows={3} className="mt-2 bg-white text-xl text-slate-900" placeholder="Écris ta réponse, ou dicte-la à un adulte." />}</label>
+        {question.word && !hidden ? <div className="space-y-4"><p>Lis toute l’expression à voix haute, puis cache-la.</p><p className="rounded-xl bg-violet-50 p-5 font-exercise text-3xl leading-relaxed text-violet-950">{question.answer}</p><Speak text={question.answer} label="Écouter l’expression" /><Button className="min-h-12" onClick={() => { setHidden(true); setTimeout(() => input.current?.focus(), 0); }}>Cacher et écrire</Button></div> : <>
+          {field.id === 'dictation' && plan.spelling?.dictation?.start && <p>Phrase de départ · {plan.spelling.dictation.start}</p>}
+          <p className="font-exercise text-xl leading-relaxed">{question.word ? 'Écris toute l’expression de mémoire.' : question.prompt}</p>
+          {field.id === 'dictation'
+            ? <Speak text={question.answer} label="Écouter la phrase" adultFallback />
+            : <Speak text={question.word ? question.answer : question.prompt} label={question.word ? 'Écouter l’expression' : 'Écouter la question'} />}
+          <label className="block font-medium">{question.word ? 'Mon essai' : 'Ma réponse'}{question.word ? <Input ref={input} aria-label="Mon essai" value={answer} onChange={e => { setAnswers(old => ({ ...old, [active]: { ...old[active], [field.id]: e.target.value } })); setNotice(null); }} disabled={busy} maxLength={2000} autoComplete="off" autoCorrect="off" spellCheck={false} className="mt-2 h-12 bg-white text-xl text-slate-900" /> : <Textarea ref={input} aria-label="Ma réponse" value={answer} onChange={e => { setAnswers(old => ({ ...old, [active]: { ...old[active], [field.id]: e.target.value } })); setNotice(null); }} disabled={busy} maxLength={2000} rows={3} spellCheck={field.id === 'dictation' ? false : undefined} autoCorrect={field.id === 'dictation' ? 'off' : undefined} className="mt-2 bg-white text-xl text-slate-900" placeholder="Écris ta réponse, ou dicte-la à un adulte." />}</label>
           {!resolved && <Button className="min-h-12" disabled={busy} onClick={validate}>{busy ? 'Enregistrement…' : current ? 'Valider mon nouvel essai' : 'Valider ma réponse'}</Button>}
           {current && review && <div role="status" className={`space-y-3 rounded-xl border p-4 ${review.outcome === 'correct' ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
             {review.outcome === 'correct' && <p className="font-semibold">Bravo, ta réponse est juste !</p>}

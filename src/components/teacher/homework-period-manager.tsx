@@ -9,7 +9,7 @@ import { createPeriodPlan, mathsForPlan, parisDate, periodDates, profileForStude
 import { FEEDBACK_LABELS, type HomeworkFeedback, type HomeworkPlan, type HomeworkProfile, type HomeworkSubject } from '@/lib/homework-plan';
 import { publishHomeworkPeriod, saveHomeworkPlanForStudent, type Assignment, type Homework } from '@/services/homework';
 import { getHomeworkFeedback } from '@/services/homework-feedback';
-import { homeworkActivityKey, homeworkFeedbackLabel } from '@/lib/homework-responses';
+import { homeworkActivityKey, homeworkFeedbackLabel, planForHomeworkFeedback } from '@/lib/homework-responses';
 import { HOMEWORK_REVIEW_LABELS, homeworkReviewCurrent } from '@/lib/homework-correction';
 import type { Student } from '@/services/students';
 
@@ -32,7 +32,9 @@ export function HomeworkPeriodManager({students,allHomework,initialStudentId='',
   const slot=slots.find(s=>s.date===date)!;
   const key=`${date}/${student?.id}`;
   const persisted=student ? saved[key]??allHomework.find(h=>h.id===date)?.assignmentsByStudent?.[student.id]?.plan : null;
-  const plan=student ? drafts[key]??persisted??createPeriodPlan(slot.week,slot.day,profileForStudent(student)!) : null;
+  const previousFeedback = feedback.find(f => f.userId === student?.id && f.date === date && f.subject === 'spelling');
+  const published = persisted && !feedbackError ? planForHomeworkFeedback(persisted, previousFeedback) : persisted;
+  const plan=student ? drafts[key]??published??createPeriodPlan(slot.week,slot.day,profileForStudent(student)!) : null;
   const refresh=async()=>{try{setFeedback(await getHomeworkFeedback());setFeedbackError(false);}catch{setFeedbackError(true);}};
   useEffect(()=>{void refresh();},[]);
   const update=(next:HomeworkPlan)=>{setDrafts(prev=>({...prev,[key]:next}));setMessage('');};
@@ -81,7 +83,16 @@ export function HomeworkPeriodManager({students,allHomework,initialStudentId='',
         <label className="flex items-center gap-3"><input type="checkbox" checked={plan.profiles.support==='syllabes'} onChange={e=>update({...plan,profiles:{...plan.profiles,support:e.target.checked?'syllabes':'standard'}})}/>Lecture phrase par phrase et syllabes colorées</label>
         <label className="block"><span className="mb-2 block font-medium">Texte ou syllabes de lecture (une phrase par ligne)</span><Textarea value={plan.reading.passage.join('\n')} onChange={e=>update({...plan,reading:{...plan.reading,passage:e.target.value.split('\n')}})} rows={6}/></label>
         {plan.reading.adultText!==undefined&&<label className="block"><span className="mb-2 block font-medium">Histoire lue par l’adulte</span><Textarea value={plan.reading.adultText} onChange={e=>update({...plan,reading:{...plan.reading,adultText:e.target.value}})}/></label>}
-        {plan.spelling&&<label className="block"><span className="mb-2 block font-medium">Mots ou groupes Dyna-Mots (un par ligne)</span><Textarea value={plan.spelling.words.join('\n')} onChange={e=>update({...plan,spelling:{...plan.spelling!,words:e.target.value.split('\n')}})} rows={5}/></label>}
+        {plan.spelling&&<label className="block"><span className="mb-2 block font-medium">Expressions de la fiche (une par ligne)</span><Textarea value={plan.spelling.words.join('\n')} onChange={e=>update({...plan,spelling:{...plan.spelling!,words:e.target.value.split('\n')}})} rows={5}/></label>}
+        {plan.spelling?.dictation && <fieldset className="space-y-2">
+          <legend className="font-medium">Dictée du jeudi</legend>
+          {plan.spelling.dictation.start !== undefined && <label className="block">Phrase de départ
+            <Textarea value={plan.spelling.dictation.start} onChange={e => update({...plan, spelling: {...plan.spelling!, dictation: {...plan.spelling!.dictation!, start: e.target.value}}})} />
+          </label>}
+          <label className="block">Phrase à dicter
+            <Textarea value={plan.spelling.dictation.text} onChange={e => update({...plan, spelling: {...plan.spelling!, dictation: {...plan.spelling!.dictation!, text: e.target.value}}})} />
+          </label>
+        </fieldset>}
         {plan.maths.prerequisite&&<label className="flex items-start gap-3 rounded-lg border p-3"><input type="checkbox" className="mt-1" checked={plan.maths.introduced} onChange={e=>update({...plan,maths:{...plan.maths,introduced:e.target.checked}})}/><span><strong>Notion travaillée : {plan.maths.prerequisite}</strong><span className="mt-1 block text-sm">Si décoché : {plan.maths.fallback?.title}. L’élève reçoit cette révision.</span></span></label>}
         {fields.filter(f=>plan[f.key]).map(f=>{
           const activity=plan[f.key]!;

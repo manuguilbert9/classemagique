@@ -25,6 +25,7 @@ function exercise({ homework, type = 'mots' }) {
     },
     'react/jsx-runtime': require('react/jsx-runtime'),
     'next/navigation': { useSearchParams: () => new URLSearchParams(homework ? 'from=devoirs&date=2026-09-18' : '') },
+    '@/data/dictees/listes-cahier-p2': { aUneFicheP2: () => false },
     '@/services/dictees': {
       getSession: () => session, niveauPourSkillLevel: () => 1,
       getCorpusPourNiveau: () => session.items, libelleNiveau: () => 'Niveau 1',

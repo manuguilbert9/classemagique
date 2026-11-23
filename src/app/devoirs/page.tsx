@@ -18,6 +18,7 @@ import { getSemaine, libelleSession, parseSessionId } from '@/services/dictees';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { planForHomeworkFeedback } from '@/lib/homework-responses';
 import { HomeworkPlanCard } from '@/components/homework-plan-card';
 import { getHomeworkFeedback } from '@/services/homework-feedback';
 import type { HomeworkFeedback } from '@/lib/homework-plan';
@@ -182,7 +183,13 @@ export default function DevoirsPage() {
   const viewer=student?homeworkViewer(student,previewStudentId):{canPreview:false,studentId:'',readOnly:false};
   const viewedStudent=viewer.readOnly?pupils.find(p=>p.id===viewer.studentId):student;
   const today=parisDate(currentTime);
-  const availableHomework=allHomework.filter(item=>viewer.readOnly||!item.assignment.plan||planIsAvailable(item.assignment.plan,currentTime));
+  const resolvedHomework = allHomework.map(item => {
+    const plan = item.assignment.plan;
+    if (!plan || feedbackError) return item;
+    const saved = feedback.find(f => f.userId === viewer.studentId && f.date === item.date && f.subject === 'spelling');
+    return { ...item, assignment: { ...item.assignment, plan: planForHomeworkFeedback(plan, saved) } };
+  });
+  const availableHomework=resolvedHomework.filter(item=>viewer.readOnly||!item.assignment.plan||planIsAvailable(item.assignment.plan,currentTime));
   const futureHomework=availableHomework.filter(item=>item.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
   const pastHomework=availableHomework.filter(item=>item.date<today).sort((a,b)=>b.date.localeCompare(a.date));
 

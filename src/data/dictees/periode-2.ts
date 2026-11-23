@@ -1,3 +1,4 @@
+import { LISTES_CAHIER_P2 } from './listes-cahier-p2';
 import type { DicteeSemaine } from './types';
 
 /**
@@ -133,13 +134,7 @@ export const PERIODE_2: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots",
-        niveau1: ["des journées joyeuses", "à travers la campagne", "les enfants jouent"],
-        niveau2: [
-          "un délicieux gâteau",
-          "les noix",
-          "ils aident",
-          "Nous préparons une délicieuse salade aux noix.",
-        ],
+        ...LISTES_CAHIER_P2[8],
       },
       {
         jour: 2,
@@ -214,13 +209,7 @@ export const PERIODE_2: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots",
-        niveau1: [
-          "la salle de concert",
-          "les fans impatients",
-          "il ovationne",
-          "les musiciens entrent",
-        ],
-        niveau2: ["un solo endiablé", "tu joues de la guitare"],
+        ...LISTES_CAHIER_P2[9],
       },
       {
         jour: 2,
@@ -301,8 +290,7 @@ export const PERIODE_2: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots",
-        niveau1: ["un cours de musique", "elles récupèrent", "sous la direction", "ils interprètent"],
-        niveau2: ["j'écoute avec attention", "il corrige"],
+        ...LISTES_CAHIER_P2[10],
       },
       {
         jour: 2,
@@ -388,13 +376,7 @@ export const PERIODE_2: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots",
-        niveau1: [
-          "le ciel est dégagé",
-          "une lumière orangée",
-          "tu défiles doucement",
-          "au-dessus du paysage",
-        ],
-        niveau2: ["ils déclinent", "il brille désormais"],
+        ...LISTES_CAHIER_P2[11],
       },
       {
         jour: 2,
@@ -475,14 +457,7 @@ export const PERIODE_2: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots",
-        niveau1: [
-          "ils installent",
-          "le marché de Noël",
-          "une guirlande hivernale",
-          "les passants regardent",
-          "ils chantent",
-        ],
-        niveau2: ["des châtaignes grillées", "tu prépares"],
+        ...LISTES_CAHIER_P2[12],
       },
       {
         jour: 2,

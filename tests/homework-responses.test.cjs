@@ -6,7 +6,7 @@ const plan=()=>period.createPeriodPlan(8,4,{reading:'B',spelling:'B',maths:'B',s
 test('each question and each spelling item gets a saved answer, using the active maths revision',()=>{
  assert.equal(typeof api.responseFields,'function');const p=plan();
  assert.equal(api.responseFields(p,'reading').length,1);
- assert.equal(api.responseFields(p,'spelling').length,p.spelling.words.length+1);
+ assert.deepEqual(Array.from(api.responseFields(p,'spelling'), field => field.id), ['dictation']);
  const c=period.createPeriodPlan(12,4,{reading:'C',spelling:'C',maths:'C',support:'standard'});
  assert.equal(api.responseFields(c,'maths')[0].prompt,c.maths.fallback.questions[0].prompt);
 });

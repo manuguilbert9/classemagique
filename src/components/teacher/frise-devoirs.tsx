@@ -12,7 +12,7 @@ import type { Student } from '@/services/students';
 import type { Group } from '@/services/groups';
 import { FEEDBACK_LABELS, type HomeworkFeedback, type HomeworkSubject } from '@/lib/homework-plan';
 import { getHomeworkFeedback } from '@/services/homework-feedback';
-import { homeworkSubjectCompleted, homeworkFeedbackLabel, homeworkActivityKey } from '@/lib/homework-responses';
+import { homeworkSubjectCompleted, homeworkFeedbackLabel, homeworkActivityKey, planForHomeworkFeedback } from '@/lib/homework-responses';
 
 export type EtatDevoir = 'fait' | 'retard' | 'programme' | 'propose' | 'vide';
 
@@ -83,10 +83,12 @@ export function FriseDevoirs({
     const jour = allHomework.find((h) => h.id === date);
     const propre = jour?.assignmentsByStudent?.[eleve.id];
     const duGroupe = eleve.groupId ? jour?.assignments?.[eleve.groupId] : undefined;
-    return {
-      assignment: { ...(duGroupe || { francais: null, maths: null }), ...(propre || {}) },
-      propose: false,
-    };
+    const assignment = { ...(duGroupe || { francais: null, maths: null }), ...(propre || {}) };
+    if (assignment.plan) {
+      const saved = feedback.find(f => f.userId === eleve.id && f.date === date && f.subject === 'spelling');
+      assignment.plan = planForHomeworkFeedback(assignment.plan, saved);
+    }
+    return { assignment, propose: false };
   };
 
   const estFait = (eleve: Student, date: string, slug: string | null, prefixe = '') => {

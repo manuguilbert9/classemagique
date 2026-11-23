@@ -1,3 +1,4 @@
+import { LISTES_CAHIER_P2 } from './listes-cahier-p2';
 import type { DicteeSemaine } from './types';
 
 /**
@@ -53,14 +54,7 @@ export const PERIODE_3: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots-complexes",
-        niveau1: [
-          "j'observe",
-          "les animations de rue",
-          "tout autour de moi",
-          "des croissants chauds",
-          "est-ce que",
-        ],
-        niveau2: ["ils traversent", "sans prêter attention"],
+        ...LISTES_CAHIER_P2[13],
       },
       {
         jour: 2,
@@ -149,15 +143,7 @@ export const PERIODE_3: DicteeSemaine[] = [
       {
         jour: 1,
         type: "groupes-de-mots-complexes",
-        niveau1: [
-          "un animal de compagnie",
-          "prendre soin de lui",
-          "tu aimes",
-          "ils demandent",
-          "préfères-tu",
-          "son bien-être",
-        ],
-        niveau2: ["un panier douillet", "nous avons besoin"],
+        ...LISTES_CAHIER_P2[14],
       },
       {
         jour: 2,
@@ -182,7 +168,7 @@ export const PERIODE_3: DicteeSemaine[] = [
       niveau1: {
         phrases: [
           "Je souhaite adopter un animal de compagnie pour prendre soin de lui.",
-          "J'aime les chiens car ils sont des gentils compagnons de promenade.",
+          "J'aime les chiens car ils sont de gentils compagnons de promenade.",
           "Les lapins sont mignons, mais ils demandent beaucoup de vigilance.",
           "Préfères-tu un poisson ?",
           "Il est important de penser, avant tout, à son bien-être.",

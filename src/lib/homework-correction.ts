@@ -5,6 +5,9 @@ const spellingText = (text: string) => text.normalize('NFC').toLocaleLowerCase('
 const plain = (text: string) => spellingText(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function homeworkQuestion(plan: HomeworkPlan, subject: HomeworkSubject, id: string) {
+  if (subject === 'spelling' && id === 'dictation' && plan.spelling?.dictation) {
+    return { prompt: 'Écoute et écris la phrase dictée.', answer: plan.spelling.dictation.text, hint: 'Réécoute la phrase et vérifie les accords.', word: false };
+  }
   if (subject === 'spelling' && /^word-\d+$/.test(id)) {
     const index = Number(id.slice(5));
     const answer = plan.spelling?.words[index];
@@ -77,6 +80,11 @@ export function checkHomeworkAnswer(plan: HomeworkPlan, subject: HomeworkSubject
   let outcome: 'empty' | 'correct' | 'retry' | 'compare';
   if (!answer.trim()) outcome = 'empty';
   else if (question.word) outcome = spellingText(answer) === spellingText(question.answer) ? 'correct' : 'retry';
+  else if (subject === 'spelling' && id === 'dictation') {
+    const normalize = (s: string) => s.normalize('NFC').replace(/[’‘]/g, "'").trim().replace(/\s+/g, ' ');
+    const compare = plan.profiles.spelling === 'B' ? spellingText : normalize;
+    outcome = compare(answer) === compare(question.answer) ? 'correct' : 'retry';
+  }
   else if (plain(answer) === plain(question.answer)) outcome = 'correct';
   else if (subject === 'maths') outcome = mathVerdict(question.answer, answer);
   else if (subject === 'reading' && plain(question.answer) === 'son papa' && ['son pere', 'papa', 'le papa de lila', 'le pere de lila'].includes(plain(answer))) outcome = 'correct';

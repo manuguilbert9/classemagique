@@ -14,7 +14,9 @@ import Confetti from 'react-dom-confetti';
 import { cn } from '@/lib/utils';
 import { UserContext } from '@/context/user-context';
 import { addScore, type ScoreDetail } from '@/services/scores';
-import { getHomeworkForGroup, saveHomeworkResult } from '@/services/homework';
+import { getHomeworkForStudent, saveHomeworkResult } from '@/services/homework';
+import { profileForStudent } from '@/lib/homework-profiles';
+import { aUneFicheP2 } from '@/data/dictees/listes-cahier-p2';
 import { getStudents, updateStudent } from '@/services/students';
 import { ScoreTube } from '@/components/score-tube';
 import { VirtualKeyboard } from '@/components/virtual-keyboard';
@@ -244,7 +246,7 @@ export function CopieCapitalesExercise() {
   /* ------------------------------ Rendus ------------------------------- */
 
   if (!mots) {
-    return <ChoixDeLaListe onStart={demarrer} isHomework={isHomework} />;
+    return <ChoixDeLaListe onStart={demarrer} isHomework={isHomework} homeworkDate={homeworkDate} />;
   }
 
   if (isFinished) {
@@ -255,7 +257,7 @@ export function CopieCapitalesExercise() {
         </CardHeader>
         <CardContent className="space-y-6">
           <p className="text-2xl">
-            Tu as recopié <span className="font-bold text-primary">{mots[0]?.copie ? mots.length / 3 : mots.length}</span> mots{mots[0]?.copie ? ' trois fois chacun' : ''}.
+            Tu as terminé la copie de ta liste{mots[0]?.copie ? ' trois fois' : ''}.
           </p>
           <ScoreTube score={score} />
           {isHomework ? (
@@ -286,7 +288,7 @@ export function CopieCapitalesExercise() {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Badge variant="secondary">{titreListe}</Badge>
         <Badge>
-          Mot {courant?.copie ? Math.floor(index / 3) + 1 : index + 1} / {courant?.copie ? mots.length / 3 : mots.length}
+          {courant?.copie ? Math.floor(index / 3) + 1 : index + 1} / {courant?.copie ? mots.length / 3 : mots.length}
         </Badge>
         {courant?.copie && <Badge variant="secondary">Copie {courant.copie} / 3</Badge>}
       </div>
@@ -310,7 +312,7 @@ export function CopieCapitalesExercise() {
           />
         </div>
         <CardHeader>
-          <CardTitle className="font-headline text-3xl">{courant?.copie ? 'Recopie chaque mot 3 fois' : 'Recopie le mot'}</CardTitle>
+          <CardTitle className="font-headline text-3xl">{courant?.copie ? 'Recopie chaque mot 3 fois' : motCourant.includes(' ') ? 'Recopie toute l’expression' : 'Recopie le mot'}</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[280px] flex flex-col items-center justify-center gap-8 p-6">
           {/* Le modèle à recopier, illustré lorsque le mot a un pictogramme */}
@@ -323,7 +325,7 @@ export function CopieCapitalesExercise() {
                 className="h-28 w-28 sm:h-36 sm:w-36 object-contain"
               />
             )}
-            <div className="font-mono text-5xl sm:text-7xl font-bold tracking-widest p-4 bg-muted rounded-lg">
+            <div className="max-w-full break-words font-mono text-4xl sm:text-6xl font-bold tracking-wide p-4 bg-muted rounded-lg">
               {motCourant}
             </div>
             <Button variant="ghost" size="icon" onClick={() => dire(motCourant)} className="h-16 w-16">
@@ -385,9 +387,11 @@ function MentionArasaac() {
 function ChoixDeLaListe({
   onStart,
   isHomework,
+  homeworkDate,
 }: {
   onStart: (mots: MotACopier[], titre: string) => void;
   isHomework: boolean;
+  homeworkDate: string | null;
 }) {
   const { student } = useContext(UserContext);
 
@@ -403,10 +407,12 @@ function ChoixDeLaListe({
   useEffect(() => {
     let annule = false;
     async function chercherLaSemaine() {
-      if (!student?.groupId) return;
+      setSemaineSuivie(null);
+      if (!student) return;
       try {
-        const devoirs = await getHomeworkForGroup(student.groupId);
-        if (!annule) setSemaineSuivie(semaineCouranteDepuisDevoirs(devoirs));
+        const devoirs = await getHomeworkForStudent(student.id, student.groupId);
+        const date = isHomework && homeworkDate ? new Date(homeworkDate + 'T12:00:00Z') : new Date();
+        if (!annule) setSemaineSuivie(semaineCouranteDepuisDevoirs(devoirs, date));
       } catch (error) {
         console.error('Impossible de lire les devoirs du groupe :', error);
       }
@@ -415,7 +421,7 @@ function ChoixDeLaListe({
     return () => {
       annule = true;
     };
-  }, [student]);
+  }, [student, isHomework, homeworkDate]);
 
   useEffect(() => {
     if (student?.motsCopiePersonnalises?.length) {
@@ -423,8 +429,11 @@ function ChoixDeLaListe({
     }
   }, [student]);
 
-  const numeroSemaine = semaineChoisie === 'suivie' ? semaineSuivie ?? 1 : Number(semaineChoisie);
-  const semaine = useMemo(() => getSemaine(numeroSemaine), [numeroSemaine]);
+  const numeroSemaine = semaineChoisie === 'suivie' ? semaineSuivie : Number(semaineChoisie);
+  const semaine = useMemo(() => numeroSemaine ? getSemaine(numeroSemaine) : undefined, [numeroSemaine]);
+  const profil = student && profileForStudent(student);
+  const motsSemaine = semaine ? getMotsACopier(semaine, !!profil && profil.spelling !== 'B-') : [];
+  const troisCopies = isHomework && !!semaine && !aUneFicheP2(semaine.semaine);
 
   // Les prénoms du groupe, l'élève en tête : son propre prénom est l'objectif prioritaire.
   useEffect(() => {
@@ -469,11 +478,11 @@ function ChoixDeLaListe({
     if (!semaine) return;
     // Le corpus de la semaine est illustré chaque fois qu'un pictogramme existe :
     // les mots concrets ont leur image, les mots abstraits s'affichent seuls.
-    const mots = getMotsACopier(semaine).map((m) => ({
+    const mots = motsSemaine.map((m) => ({
       mot: m.toUpperCase(),
       picto: pictogrammeDuMot(m),
     }));
-    const copies = isHomework
+    const copies = troisCopies
       ? mots.flatMap((mot) => [1, 2, 3].map((copie) => ({ ...mot, copie })))
       : mots;
     onStart(copies, `Semaine ${semaine.semaine} — ${semaine.corpusTheme}`);
@@ -567,9 +576,9 @@ function ChoixDeLaListe({
             Les mots de la semaine
           </CardTitle>
           <CardDescription>
-            {isHomework
+            {troisCopies
               ? 'Recopie chaque mot de dictée 3 fois en capitales.'
-              : 'Le corpus lexical de la semaine, en capitales et sans image.'}
+              : 'Recopie chaque expression de la semaine en capitales.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -591,9 +600,10 @@ function ChoixDeLaListe({
           </Select>
           {semaine && (
             <p className="text-sm text-muted-foreground">
-              {getMotsACopier(semaine).length} mots : {getMotsACopier(semaine).slice(0, 4).join(', ')}...
+              {motsSemaine.join(' · ')}
             </p>
           )}
+          {!semaine && <p className="text-sm text-muted-foreground">Choisis la semaine de ta fiche.</p>}
           <Button onClick={lancerDynaMots} className="w-full" size="lg" disabled={!semaine}>
             Commencer
           </Button>
