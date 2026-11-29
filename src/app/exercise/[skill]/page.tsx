@@ -28,6 +28,7 @@ import { ExerciseBanner } from '@/components/exercise/exercise-banner';
 import { DicteeExercise } from '@/components/dictee-exercise';
 import { CopieCapitalesExercise } from '@/components/copie-capitales-exercise';
 import { MotImageExercise } from '@/components/mot-image-exercise';
+import { ObjetsTrouvesExercise } from '@/components/objets-trouves-exercise';
 import { MontreImageExercise } from '@/components/montre-image-exercise';
 import { ComptagePointageExercise } from '@/components/comptage-pointage-exercise';
 import { AdaptiveMentalCalculationExercise } from '@/components/adaptive-mental-calculation-exercise';
@@ -135,6 +136,9 @@ export default function ExercisePage() {
         break;
       case 'mot-image':
         exerciseComponent = <MotImageExercise />;
+        break;
+      case 'objets-trouves':
+        exerciseComponent = <ObjetsTrouvesExercise />;
         break;
       case 'montre-image':
         exerciseComponent = <MontreImageExercise />;

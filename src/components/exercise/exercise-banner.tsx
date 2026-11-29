@@ -38,7 +38,7 @@ export function ExerciseBanner({ skill, returnHref }: { skill: Skill; returnHref
             {skill.icon}
           </span>
           <div className="min-w-0 text-center sm:text-left">
-            <h1 className="truncate font-exercise text-2xl leading-tight sm:text-4xl">{skill.name}</h1>
+            <h1 className="break-words font-exercise text-2xl leading-tight sm:truncate sm:text-4xl">{skill.name}</h1>
             {/* La matière : le repère de couleur, écrit en toutes lettres. */}
             <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-70 sm:text-xs">{skill.category}</p>
           </div>

@@ -81,6 +81,7 @@ export const PLAGES_PAR_COMPETENCE: Record<string, PlageScolaire> = {
 
   // Lecture / compréhension
   'mot-image': { plancher: 'GS-debut', plafond: 'CP-milieu' },
+  'objets-trouves': { plancher: 'GS-debut', plafond: 'CP-milieu' },
   'simple-word-reading': { plancher: 'CP-debut', plafond: 'CE1-debut' },
   'lire-des-phrases': { plancher: 'CP-milieu', plafond: 'CE1-fin' },
   'fluence': { plancher: 'CP-fin', plafond: 'CM2-fin' },
