@@ -5,7 +5,7 @@
     "messages": [
       {
         "owner": "Lila",
-        "text": "Mon bonnet est lilas. Une lune le décore.",
+        "text": "Mon bonnet est bleu. Une lune le décore.",
         "answer": 5
       },
       {
@@ -35,7 +35,7 @@
       },
       {
         "owner": "Rita",
-        "text": "Mon bonnet est lilas. Un vélo le décore.",
+        "text": "Mon bonnet est bleu. Un vélo le décore.",
         "answer": 8
       },
       {

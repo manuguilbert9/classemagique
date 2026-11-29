@@ -12,6 +12,9 @@ import { saveHomeworkResult } from '@/services/homework';
 import { addScore, type ScoreDetail } from '@/services/scores';
 
 const MEDIA = '/objets-trouves';
+const recordingUrl = (clip: string) => `${MEDIA}/audio/${clip}.mp3?v=2`;
+const imageUrl = (board: number, objectNumber: number) =>
+  `${MEDIA}/images/${board}-${objectNumber}.webp${board === 1 ? '?v=2' : ''}`;
 type RoundDetail = ScoreDetail & { status: 'correct' | 'corrected' };
 
 // Reuse the audio element unlocked by the first tap, including between clips on tablets.
@@ -45,7 +48,7 @@ function useRecordedMessages() {
       };
       audio.onended = () => playAt(index + 1);
       audio.onerror = failed;
-      audio.src = `${MEDIA}/audio/${clips[index]}.mp3`;
+      audio.src = recordingUrl(clips[index]);
       void audio.play().catch(failed);
     }
     playAt(0);
@@ -209,9 +212,8 @@ export function ObjetsTrouvesExercise() {
                 'enabled:hover:border-primary enabled:active:scale-[0.98]',
                 found && 'border-emerald-600 ring-2 ring-emerald-600',
                 missed && 'border-amber-500 opacity-60')}>
-              {/* The original board supplies eight distinct, already optimized WebP illustrations. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`${MEDIA}/images/${board.id}-${number}.webp`} alt="" width={480} height={344}
+              <img src={imageUrl(board.id, number)} alt="" width={480} height={344}
                 draggable={false} className="block h-auto w-full" />
               <span className="absolute bottom-1 left-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-white/95 px-1 text-sm font-bold text-slate-700">
                 {number}
