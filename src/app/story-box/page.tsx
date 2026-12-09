@@ -2,18 +2,18 @@
 
 'use client';
 
-import { useState, useRef, useContext } from 'react';
+import { useState, useRef, useContext, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle as DialogTitleComponent } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Home, Loader2, Sparkles, Wand2, BookOpen, FileText, File, FilePlus, Drama, Swords, Mic, MicOff, MessageSquareText, Smile, Volume2, FileQuestion, Image as ImageIcon, Users, BookHeart, Trash2, Settings2, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Home, Loader2, Sparkles, Wand2, BookOpen, FileText, File, FilePlus, Drama, Swords, Mic, MicOff, MessageSquareText, Smile, Volume2, FileQuestion, Image as ImageIcon, Users, BookHeart, Trash2, Settings2, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PageBanner, PillLink, PillButton } from '@/components/layout/page-banner';
 import { EmptyState, PageShell, SectionLabel } from '@/components/layout/section';
 import { generateStory, type StoryInput, type StoryOutput } from '@/ai/flows/story-flow';
-import Link from 'next/link';
+import { interactiveDecisionCounts } from '@/lib/interactive-story';
 import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
 import { Textarea } from '@/components/ui/textarea';
 import { generateSpeech, type SpeechInput } from '@/ai/flows/tts-flow';
@@ -66,9 +66,9 @@ const availableEmojisList = [
 
 type ViewState = 'menu' | 'creation' | 'reading' | 'library';
 type CreationMode = 'emoji' | 'vocal';
-type StoryLength = 'extra-courte' | 'courte' | 'moyenne' | 'longue';
+type StoryLength = StoryInput['length'];
 type StoryTone = 'aventure' | 'comique' | 'effrayante';
-type AudioState = { [key: number]: { isLoading: boolean; dataUri: string | null } };
+type AudioState = Record<string, { isLoading: boolean; url: string | null }>;
 
 export default function StoryBoxPage() {
   const { student } = useContext(UserContext);
@@ -80,6 +80,7 @@ export default function StoryBoxPage() {
   const [vocalDescription, setVocalDescription] = useState('');
   const [length, setLength] = useState<StoryLength>('courte');
   const [tone, setTone] = useState<StoryTone>('aventure');
+  const [storyMode, setStoryMode] = useState<NonNullable<StoryInput['mode']>>('classic');
   
   // Story state
   const [isLoading, setIsLoading] = useState(false);
@@ -87,6 +88,15 @@ export default function StoryBoxPage() {
   const [storyInput, setStoryInput] = useState<StoryInput | null>(null);
   const [currentStory, setCurrentStory] = useState<SavedStory | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [route, setRoute] = useState<string[]>([]);
+  const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const readingSession = useRef(0);
+  const interactiveStory = story?.interactive;
+  const activeScene = interactiveStory?.scenes.find(scene => scene.id === route.at(-1));
+
+  useEffect(() => {
+      if (viewState === 'reading' && activeScene) sceneHeading.current?.focus();
+  }, [viewState, activeScene]);
 
   // Library State
   const [savedStories, setSavedStories] = useState<SavedStory[]>([]);
@@ -95,10 +105,12 @@ export default function StoryBoxPage() {
   // TTS State
   const [audioState, setAudioState] = useState<AudioState>({});
   const [speakingRate, setSpeakingRate] = useState(0.7);
-  const audioRefs = useRef<{ [key: number]: HTMLAudioElement | null }>({});
+  const playingAudio = useRef<HTMLAudioElement | null>(null);
+  const playbackVersion = useRef(0);
 
   // Image State
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const mediaBusy = isGeneratingImage || Object.values(audioState).some(audio => audio.isLoading);
 
   // Display state
   const [showSyllables, setShowSyllables] = useState(false);
@@ -123,6 +135,32 @@ export default function StoryBoxPage() {
       return current;
     });
   };
+
+  const stopAudio = () => {
+      playingAudio.current?.pause();
+      playingAudio.current = null;
+      playbackVersion.current += 1;
+  };
+
+  const playAudio = (url: string) => {
+      stopAudio();
+      const audio = new Audio(url);
+      playingAudio.current = audio;
+      audio.play().catch(error => console.error('Audio play failed:', error));
+  };
+
+  const openStory = (result: StoryOutput, input: StoryInput, saved: SavedStory | null) => {
+      readingSession.current += 1;
+      stopAudio();
+      setStory(result);
+      setStoryInput(input);
+      setCurrentStory(saved);
+      setRoute(result.interactive ? [result.interactive.startSceneId] : []);
+      setAudioState({});
+      setIsGeneratingImage(false);
+      setError(null);
+      setViewState('reading');
+  };
   
   const handleGenerateStory = async () => {
     if (creationMode === 'emoji' && selectedEmojis.length === 0) {
@@ -145,19 +183,18 @@ export default function StoryBoxPage() {
       description: creationMode === 'vocal' ? vocalDescription : undefined,
       length,
       tone,
+      mode: storyMode,
     };
     setStoryInput(input);
     
     try {
       const result = await generateStory(input);
-      setStory(result);
-      setViewState('reading');
-      
-      // Auto-save medium and long stories
-      if (student && (length === 'moyenne' || length === 'longue')) {
+      let saved: SavedStory | null = null;
+      const shouldSave = student && (result.interactive || length === 'moyenne' || length === 'longue');
+      if (shouldSave) {
         const saveResult = await saveStory(student, result, input, null);
         if (saveResult.success) {
-           setCurrentStory({
+           saved = {
                id: saveResult.id,
                authorId: student.id,
                authorName: student.name,
@@ -165,9 +202,11 @@ export default function StoryBoxPage() {
                content: result,
                createdAt: new Date().toISOString(),
                ...input
-           });
+           };
         }
       }
+      openStory(result, input, saved);
+      if (shouldSave && !saved) setError("L’histoire est prête. L’enregistrement dans la bibliothèque a échoué.");
     } catch(e) {
       console.error(e);
       setError('Une erreur est survenue lors de la création de l\'histoire. Veuillez réessayer.');
@@ -176,78 +215,72 @@ export default function StoryBoxPage() {
     }
   };
 
-    const handleGenerateAudio = async (text: string, index: number) => {
-        if (!text || !story || !student) return;
-
-        const existingAudioUrl = currentStory?.audioUrls?.[index];
-        
-        // If audio already exists, play it directly
-        if(existingAudioUrl) {
-            const audio = new Audio(existingAudioUrl);
-            audio.play().catch(e => console.error("Audio play failed:", e));
+    const handleGenerateAudio = async (text: string, key: string | number) => {
+        const existingAudioUrl = audioState[key]?.url ?? currentStory?.audioUrls?.[key];
+        if (existingAudioUrl) {
+            playAudio(existingAudioUrl);
             return;
         }
-        
-        // If audio is loading, do nothing
-        if (audioState[index]?.isLoading) return;
+        if (!text || !story || !storyInput || !student || mediaBusy) return;
 
-        // If audio data is in state, play it from there
-        if(audioState[index]?.dataUri) {
-            const audio = new Audio(audioState[index].dataUri!);
-            audio.play().catch(e => console.error("Audio play failed:", e));
-            return;
-        }
-
-        setAudioState(prev => ({ ...prev, [index]: { isLoading: true, dataUri: null } }));
+        stopAudio();
+        const version = playbackVersion.current;
+        const session = readingSession.current;
+        setAudioState(prev => ({ ...prev, [key]: { isLoading: true, url: null } }));
         setError(null);
 
         try {
             const speechInput: SpeechInput = { text, speakingRate };
-            const result = await generateSpeech(speechInput);
-            
-            // Play the new audio
-            const audio = new Audio(result.audioUrl);
-            audio.play().catch(e => console.error("Audio play failed:", e));
-
-            // Update state with the new data URI
-            setAudioState(prev => ({ ...prev, [index]: { isLoading: false, dataUri: result.audioUrl } }));
-            
-            // Persist the audio URL to the story document
-            await saveStory(student, story, storyInput!, currentStory?.imageUrl ?? null, currentStory?.id, { [index]: result.audioUrl });
-            
-            // Update local currentStory state to reflect the new audio URL
-            setCurrentStory(prev => {
-                if (!prev) return null;
-                return {
-                    ...prev,
-                    audioUrls: {
-                        ...(prev.audioUrls || {}),
-                        [index]: result.audioUrl
-                    }
-                };
-            });
-
-        } catch (e: any) {
+            const { audioUrl } = await generateSpeech(speechInput);
+            if (session === readingSession.current) {
+                setAudioState(prev => ({ ...prev, [key]: { isLoading: true, url: audioUrl } }));
+                if (version === playbackVersion.current) playAudio(audioUrl);
+            }
+            const audioUrls = { [key]: audioUrl };
+            const saved = await saveStory(student, story, storyInput, null, currentStory?.id, audioUrls);
+            if (session !== readingSession.current) return;
+            if (saved.success) {
+                setCurrentStory(prev => ({
+                    ...(prev ?? {
+                        id: saved.id,
+                        authorId: student.id,
+                        authorName: student.name,
+                        title: story.title,
+                        content: story,
+                        createdAt: new Date().toISOString(),
+                        ...storyInput,
+                    }),
+                    audioUrls: { ...prev?.audioUrls, ...audioUrls },
+                }));
+            } else {
+                setError("L’audio est prêt. L’enregistrement dans la bibliothèque a échoué.");
+            }
+        } catch (e) {
             console.error("Audio generation failed:", e);
-            setError(`Impossible de générer l'audio : ${e.message || "Erreur inconnue"}`);
-            setAudioState(prev => ({ ...prev, [index]: { isLoading: false, dataUri: null } }));
+            if (session === readingSession.current) setError("Impossible de générer l’audio.");
+        } finally {
+            if (session === readingSession.current) {
+                setAudioState(prev => ({ ...prev, [key]: { isLoading: false, url: prev[key]?.url ?? null } }));
+            }
         }
     };
 
     const handleGenerateImage = async () => {
-        if (!story || !student) return;
+        if (!story || !storyInput || !student || mediaBusy) return;
 
+        const session = readingSession.current;
         setIsGeneratingImage(true);
         setError(null);
         try {
             const imageInput: ImageInput = {
                 storyTitle: story.title,
                 storyContent: story.story,
-                tone,
+                tone: storyInput.tone,
             };
             const result = await generateImage(imageInput);
             
-            const saveResult = await saveStory(student, story, storyInput!, result.imageUrl, currentStory?.id);
+            const saveResult = await saveStory(student, story, storyInput, result.imageUrl, currentStory?.id);
+            if (session !== readingSession.current) return;
 
             if (saveResult.success) {
                 setCurrentStory(prev => prev ? ({ ...prev, imageUrl: result.imageUrl, id: saveResult.id }) : ({
@@ -260,18 +293,20 @@ export default function StoryBoxPage() {
                     createdAt: new Date().toISOString(),
                     ...storyInput
                 }));
+            } else {
+                setError("L’enregistrement de l’illustration a échoué. Réessaie dans un instant.");
             }
 
         } catch (e) {
             console.error("Image generation failed:", e);
-            setError("Impossible de générer l'illustration pour cette histoire.");
+            if (session === readingSession.current) setError("Impossible de générer l’illustration pour cette histoire.");
         } finally {
-            setIsGeneratingImage(false);
+            if (session === readingSession.current) setIsGeneratingImage(false);
         }
     };
 
   const getFontSize = () => {
-    switch (length) {
+    switch (storyInput?.length ?? length) {
       case 'extra-courte': return 'text-xl leading-relaxed';
       case 'courte': return 'text-lg leading-relaxed';
       case 'moyenne': return 'text-base leading-relaxed';
@@ -282,16 +317,17 @@ export default function StoryBoxPage() {
 
   const openImmersiveReader = () => {
     if (!story) return;
+    const text = activeScene?.text ?? story.story;
+    const moral = activeScene ? activeScene.moral : story.moral;
+    const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const content = `
         <!DOCTYPE html>
         <html>
-        <head><title>${story.title.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</title></head>
+        <head><title>${escapeHtml(story.title)}</title></head>
         <body>
-            <h1>${story.title.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</h1>
-            <p>${story.story.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\\n/g, '<br/>')}</p>
-            <hr>
-            <h2>Morale de l'histoire</h2>
-            <p><em>${story.moral.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</em></p>
+            <h1>${escapeHtml(story.title)}</h1>
+            <p>${escapeHtml(text).replace(/\n/g, '<br/>')}</p>
+            ${moral ? `<hr><h2>Morale de l'histoire</h2><p><em>${escapeHtml(moral)}</em></p>` : ''}
         </body>
         </html>
     `;
@@ -299,16 +335,10 @@ export default function StoryBoxPage() {
     window.location.href = `read:${dataUri}`;
   };
 
-  const resetCreation = () => {
-    setCreationMode(null);
-    setSelectedEmojis([]);
-    setVocalDescription('');
-    setStory(null);
+  const leaveReader = () => {
+    stopAudio();
+    readingSession.current += 1;
     setError(null);
-    setAudioState({});
-    audioRefs.current = {};
-    setCurrentStory(null);
-    setStoryInput(null);
     setViewState('menu');
   };
 
@@ -326,18 +356,15 @@ export default function StoryBoxPage() {
   };
 
   const handleReadStory = (savedStory: SavedStory) => {
-    setStory(savedStory.content);
-    setCurrentStory(savedStory);
-    setAudioState({});
     const inputLength = savedStory.content.story.length;
     const determinedLength: StoryLength = inputLength < 200 ? 'extra-courte' : inputLength < 800 ? 'courte' : inputLength < 2000 ? 'moyenne' : 'longue';
-    setStoryInput({
+    openStory(savedStory.content, {
         emojis: savedStory.emojis,
         description: savedStory.description,
-        length: determinedLength,
-        tone: 'aventure' // Placeholder, tone is not saved yet.
-    });
-    setViewState('reading');
+        length: savedStory.length ?? determinedLength,
+        tone: savedStory.tone ?? 'aventure',
+        mode: savedStory.content.interactive ? 'interactive' : 'classic',
+    }, savedStory);
   };
 
   const handleDeleteStory = async (storyId: string) => {
@@ -350,11 +377,16 @@ export default function StoryBoxPage() {
   };
 
   if (viewState === 'reading' && story) {
-    const paragraphs = story.story.split('\n').filter(p => p.trim() !== '');
+    const paragraphs = (activeScene?.text ?? story.story).split('\n').filter(p => p.trim() !== '');
+    const moral = activeScene ? activeScene.moral : story.moral;
+    const moralAudioKey = activeScene ? `scene-${activeScene.id}-moral` : -2;
+    const canPlayAudio = (key: string | number) => !audioState[key]?.isLoading && (
+        !!(audioState[key]?.url ?? currentStory?.audioUrls?.[key]) || (!!student && !mediaBusy)
+    );
     return (
       <main className="flex min-h-screen w-full flex-col p-4 sm:p-8 bg-background">
-        <div className="flex gap-2 mb-8 items-center">
-            <Button onClick={() => setViewState('menu')} variant="outline">
+        <div className="flex flex-wrap gap-2 mb-8 items-center">
+            <Button onClick={leaveReader} variant="outline">
                 <ArrowLeft className="mr-2 h-4 w-4" /> Retour
             </Button>
             <Button onClick={openImmersiveReader} variant="secondary">
@@ -385,7 +417,8 @@ export default function StoryBoxPage() {
             </Popover>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[250px,1fr,250px] gap-8">
+        {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+        <div className="grid grid-cols-1 lg:grid-cols-[220px,minmax(0,1fr),220px] xl:grid-cols-[250px,minmax(0,1fr),250px] gap-8">
           {/* Character Sidebar (Left) */}
           <div className="lg:sticky lg:top-8 self-start order-2 lg:order-1">
             <Card>
@@ -437,40 +470,81 @@ export default function StoryBoxPage() {
                     )}
                 <CardTitle className="font-headline text-4xl">{story.title}</CardTitle>
                 <div className="flex justify-center gap-3 mt-4 flex-wrap">
-                    <Button onClick={() => handleGenerateAudio(story.title, -1)} disabled={audioState[-1]?.isLoading}>
+                    <Button onClick={() => handleGenerateAudio(story.title, -1)} disabled={!canPlayAudio(-1)}>
                         {audioState[-1]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
                         Écouter le titre
                     </Button>
                 </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                {paragraphs.map((paragraph, index) => (
-                    <div key={index} className="space-y-3 border-b pb-4 last:border-b-0">
+                {interactiveStory && activeScene && (
+                    <h2 ref={sceneHeading} tabIndex={-1} className="scroll-mt-6 text-sm font-semibold text-primary">
+                        {activeScene.choices.length ? `Choix ${route.length} sur ${interactiveStory.decisionCount}` : "Fin de l’histoire"}
+                    </h2>
+                )}
+                {paragraphs.map((paragraph, index) => {
+                    const audioKey = activeScene ? `scene-${activeScene.id}-paragraph-${index}` : index;
+                    return (
+                    <div key={audioKey} className="space-y-3 border-b pb-4 last:border-b-0">
                         <div className={cn("whitespace-pre-wrap font-body", getFontSize())}>
                             {showSyllables ? <SyllableText text={paragraph} /> : <p>{paragraph}</p>}
                         </div>
                         <div className="flex flex-col items-start gap-2">
-                            <Button onClick={() => handleGenerateAudio(paragraph, index)} size="sm" variant="outline" disabled={audioState[index]?.isLoading}>
-                                {audioState[index]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
+                            <Button onClick={() => handleGenerateAudio(paragraph, audioKey)} size="sm" variant="outline" disabled={!canPlayAudio(audioKey)}>
+                                {audioState[audioKey]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
                                 Écouter
                             </Button>
                         </div>
                     </div>
-                ))}
+                    );
+                })}
+                {!!activeScene?.choices.length && (
+                    <section aria-labelledby="story-choice-heading" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
+                        <h3 id="story-choice-heading" className="font-headline text-xl">Que fais-tu ?</h3>
+                        <div className="grid gap-3">
+                            {activeScene.choices.map(choice => (
+                                <Button
+                                    key={choice.nextSceneId}
+                                    variant="outline"
+                                    className="h-auto min-h-12 justify-between gap-3 whitespace-normal px-4 py-3 text-left text-base"
+                                    onClick={() => {
+                                        stopAudio();
+                                        setRoute(current => current.at(-1) === activeScene.id ? [...current, choice.nextSceneId] : current);
+                                    }}
+                                >
+                                    <span>{showSyllables ? <SyllableText text={choice.label} /> : choice.label}</span>
+                                    <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+                                </Button>
+                            ))}
+                        </div>
+                    </section>
+                )}
+                {moral && (
                 <div className="border-t pt-4 text-center">
                     <p className="font-semibold text-lg font-headline">Morale de l'histoire</p>
                     {showSyllables ? (
-                        <div className="italic text-muted-foreground mt-2"><SyllableText text={story.moral}/></div>
+                        <div className="italic text-muted-foreground mt-2"><SyllableText text={moral}/></div>
                     ) : (
-                        <p className="italic text-muted-foreground mt-2">{story.moral}</p>
+                        <p className="italic text-muted-foreground mt-2">{moral}</p>
                     )}
                     <div className="flex flex-col items-center gap-2 mt-2">
-                        <Button onClick={() => handleGenerateAudio(story.moral, -2)} size="sm" variant="outline" disabled={audioState[-2]?.isLoading}>
-                                {audioState[-2]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
+                        <Button onClick={() => handleGenerateAudio(moral, moralAudioKey)} size="sm" variant="outline" disabled={!canPlayAudio(moralAudioKey)}>
+                                {audioState[moralAudioKey]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
                                 Écouter la morale
                         </Button>
                     </div>
                 </div>
+                )}
+                {interactiveStory && activeScene && activeScene.choices.length === 0 && (
+                    <div className="flex justify-center">
+                        <Button onClick={() => {
+                            stopAudio();
+                            setRoute([interactiveStory.startSceneId]);
+                        }}>
+                            <RotateCcw className="mr-2 h-4 w-4" /> Rejouer l’histoire
+                        </Button>
+                    </div>
+                )}
                 </CardContent>
             </Card>
           </div>
@@ -486,7 +560,7 @@ export default function StoryBoxPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {(!currentStory?.imageUrl) && (
-                      <Button onClick={handleGenerateImage} disabled={isGeneratingImage} className="w-full">
+                      <Button onClick={handleGenerateImage} disabled={!student || mediaBusy} className="h-auto min-h-10 w-full whitespace-normal text-center">
                         {isGeneratingImage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
                         Générer l'illustration
                       </Button>
@@ -515,7 +589,6 @@ export default function StoryBoxPage() {
                             </div>
                         )
                     )}
-                    {error && <p className="text-destructive text-sm">{error}</p>}
                 </CardContent>
             </Card>
           </div>
@@ -590,6 +663,7 @@ export default function StoryBoxPage() {
                                 )}
                                 <CardHeader>
                                     <CardTitle>{s.title}</CardTitle>
+                                    {s.content.interactive && <p className="text-sm font-medium text-primary">Histoire à choix</p>}
                                     <div className="flex items-center gap-2 pt-2 text-sm text-muted-foreground">
                                         <Avatar className="h-8 w-8">
                                             <AvatarImage src={s.authorShowPhoto ? s.authorPhotoURL : undefined} />
@@ -623,10 +697,10 @@ export default function StoryBoxPage() {
       <PageBanner
         icon={<BookHeart />}
         title="La boîte à histoires"
-        subtitle="Invente des histoires avec des emojis ou avec ta voix."
+        subtitle="Invente des histoires classiques ou à choix avec des emojis ou avec ta voix."
         actions={
             <>
-                {viewState === 'creation' && <PillButton icon={ArrowLeft} onClick={() => setViewState('menu')}>Retour</PillButton>}
+                {viewState === 'creation' && !isLoading && <PillButton icon={ArrowLeft} onClick={() => setViewState('menu')}>Retour</PillButton>}
                 <PillLink href="/en-classe" icon={Sparkles}>En classe</PillLink>
                 <PillLink href="/" icon={Home}>Accueil</PillLink>
             </>
@@ -782,11 +856,27 @@ export default function StoryBoxPage() {
                         </RadioGroup>
                     </div>
 
-                    {/* Action Button */}
+                    <fieldset className="space-y-3" disabled={isLoading}>
+                        <legend className="text-lg font-semibold">4. Choisis le type d’histoire</legend>
+                        <RadioGroup value={storyMode} onValueChange={(value) => setStoryMode(value as typeof storyMode)} className="grid gap-3 sm:grid-cols-2">
+                            {[
+                                { value: 'classic', label: 'Histoire classique', detail: 'Lis le récit du début à la fin.' },
+                                { value: 'interactive', label: 'Histoire à choix', detail: `Prends ${interactiveDecisionCounts[length]} décisions qui changent l’aventure.` },
+                            ].map(({ value, label, detail }) => (
+                                <div key={value} className="relative">
+                                    <RadioGroupItem value={value} id={`story-${value}`} className="peer sr-only" aria-describedby={`story-${value}-detail`} />
+                                    <Label htmlFor={`story-${value}`} className="flex h-full cursor-pointer flex-col gap-2 rounded-lg border-2 border-muted bg-card px-4 py-3 peer-aria-checked:border-primary peer-aria-checked:bg-primary/5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                                        <span className="text-base font-semibold">{label}</span>
+                                        <span id={`story-${value}-detail`} className="text-sm font-normal text-muted-foreground">{detail}</span>
+                                    </Label>
+                                </div>
+                            ))}
+                        </RadioGroup>
+                    </fieldset>
                     <div className="pt-4 text-center">
                         <Button size="lg" onClick={handleGenerateStory} disabled={isLoading} className="text-xl py-7">
                             {isLoading ? <Loader2 className="mr-2 h-6 w-6 animate-spin" /> : <Sparkles className="mr-2 h-6 w-6" />}
-                            {isLoading ? 'Création en cours...' : 'Écrire l\'histoire !'}
+                            {isLoading ? 'Création en cours…' : storyMode === 'interactive' ? 'Créer l’histoire à choix' : 'Écrire l’histoire !'}
                         </Button>
                         {error && <p className="text-destructive mt-4">{error}</p>}
                     </div>

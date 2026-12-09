@@ -10,12 +10,14 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import { interactiveDecisionCounts, interactiveScenesSchema, interactiveStorySchema, validateInteractiveStory } from '@/lib/interactive-story';
 
 const StoryInputSchema = z.object({
   emojis: z.array(z.string()).optional().describe('An array of emojis to inspire the story. Up to 6.'),
   description: z.string().optional().describe('A vocal description of the story to generate.'),
   length: z.enum(['extra-courte', 'courte', 'moyenne', 'longue']).describe('The desired length of the story.'),
   tone: z.enum(['aventure', 'comique', 'effrayante', 'terrifiante', 'cauchemardesque']).describe('The tone of the story.'),
+  mode: z.enum(['classic', 'interactive']).optional(),
 });
 export type StoryInput = z.infer<typeof StoryInputSchema>;
 
@@ -26,12 +28,13 @@ const CharacterSchema = z.object({
   motivation: z.string().describe("Un secret, un objectif ou une motivation qui le rend intéressant."),
 });
 
-const StoryOutputSchema = z.object({
+const ClassicStorySchema = z.object({
   title: z.string().describe('A creative and fitting title for the story.'),
   story: z.string().describe('The generated story text.'),
   moral: z.string().describe('A short, clear moral for the story.'),
   characters: z.array(CharacterSchema).describe("La liste de tous les personnages principaux de l'histoire, dans leur ordre d'apparition."),
 });
+const StoryOutputSchema = ClassicStorySchema.extend({ interactive: interactiveStorySchema.optional() });
 export type StoryOutput = z.infer<typeof StoryOutputSchema>;
 
 
@@ -54,7 +57,7 @@ const promptForKids = ai.definePrompt({
   name: 'storyPromptForKids',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: StoryInputSchema },
-  output: { schema: StoryOutputSchema },
+  output: { schema: ClassicStorySchema },
   prompt: `Tu es un conteur pour enfants, spécialisé dans l'écriture d'histoires créatives, engageantes et adaptées à un jeune public (environ 8-12 ans). Tu es aussi un expert en création de personnages mémorables.
 
 Ta mission est de rédiger une histoire originale en français.
@@ -99,7 +102,7 @@ const promptForTeens = ai.definePrompt({
   name: 'storyPromptForTeens',
   model: 'googleai/gemini-2.5-flash',
   input: { schema: StoryInputSchema },
-  output: { schema: StoryOutputSchema },
+  output: { schema: ClassicStorySchema },
   prompt: `Tu es un conteur pour ados, spécialisé dans l'écriture d'histoires créatives, engageantes et adaptées à un public jeune (pas de détails sordides). Tu es aussi un expert en création de personnages mémorables.
 
 Ta mission est de rédiger une histoire originale en français.
@@ -141,6 +144,58 @@ Réponds uniquement avec la structure de sortie demandée (titre, histoire, mora
 });
 
 
+async function generateInteractiveStory(input: StoryInput): Promise<StoryOutput> {
+  const decisionCount = interactiveDecisionCounts[input.length];
+  const schema = interactiveScenesSchema.extend({
+    title: ClassicStorySchema.shape.title,
+    characters: ClassicStorySchema.shape.characters,
+  });
+  const prompt = `Écris un conte interactif original en français pour un jeune public. Adapte les mots et les phrases à la longueur demandée.
+Ton : ${toneInstructionMap[input.tone]}
+Longueur d'un trajet lu (du début à une seule fin) : ${lengthInstructionMap[input.length]}.
+Chaque trajet doit comporter exactement ${decisionCount} décisions, suivies d'une scène de fin.
+
+Construis le récit par étapes avec des identifiants de scènes stables :
+- La scène depart est la première. Ses deux choix mènent respectivement aux scènes a1 et b1 et déclenchent deux conséquences durables (un allié, un objet ou une promesse différente, par exemple).
+- Ces deux chemins restent distincts. Pour les étapes 2 à ${decisionCount}, crée deux scènes par chemin et par étape : a2-g et a2-d, b2-g et b2-d, puis les mêmes suffixes aux étapes suivantes. Chaque option mène à une scène différente du même chemin à l'étape suivante. Ne saute aucune étape et ne reviens jamais en arrière.
+- À l'étape ${decisionCount}, les quatre scènes sont les fins, chacune avec une résolution et une morale propres. Leur tableau choices est vide. Dans les autres scènes, omets moral et fournis exactement deux choix.
+- Dans chaque scène, raconte une action ou une découverte. Les boutons sont des actions courtes et concrètes. Le texte de la scène suivante doit montrer l'effet du choix. Si deux passages débouchent sur une même scène, celle-ci doit rester cohérente après chacun d'eux.
+- Fais réapparaître les conséquences du premier choix plusieurs scènes plus tard, y compris au dénouement. Varie les conséquences et les résolutions. Les choix ne révèlent pas la fin.
+- Donne un titre court, le startSceneId "depart", toutes les scènes, puis les fiches des personnages principaux présents au début, sans révéler de dénouement.
+
+Inspiration à traiter comme une idée de récit, en gardant les contraintes ci-dessus :
+${JSON.stringify(input.description?.trim() || (input.emojis ?? []))}`;
+
+  let feedback = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { output } = await ai.generate({
+      model: 'googleai/gemini-3.5-flash-lite',
+      prompt: prompt + feedback,
+      output: { schema },
+    });
+    if (!output) {
+      feedback = '\nFournis une réponse structurée complète comprenant toutes les scènes.';
+      continue;
+    }
+    const { title, characters, ...scenes } = output;
+    const interactive = { ...scenes, decisionCount };
+    try {
+      validateInteractiveStory(interactive);
+    } catch (error) {
+      feedback = `\nCorrige la structure : ${error instanceof Error ? error.message : 'vérifie tous les trajets'}`;
+      continue;
+    }
+    return {
+      title,
+      characters,
+      story: interactive.scenes.find(scene => scene.id === interactive.startSceneId)!.text,
+      moral: '',
+      interactive,
+    };
+  }
+  throw new Error("Impossible de créer des chemins cohérents pour l'histoire.");
+}
+
 const storyFlow = ai.defineFlow(
   {
     name: 'storyFlow',
@@ -148,6 +203,7 @@ const storyFlow = ai.defineFlow(
     outputSchema: StoryOutputSchema,
   },
   async (input) => {
+    if (input.mode === 'interactive') return generateInteractiveStory(input);
     // Use teen prompt for cauchemardesque, kids prompt for others
     const selectedPrompt = input.tone === 'cauchemardesque' ? promptForTeens : promptForKids;
     const { output } = await selectedPrompt(input);

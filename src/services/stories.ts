@@ -22,6 +22,8 @@ export interface SavedStory {
   audioUrls?: Record<string, string>;
   emojis?: string[];
   description?: string;
+  length?: StoryInput['length'];
+  tone?: StoryInput['tone'];
   createdAt: string; // ISO string
 }
 
@@ -56,16 +58,16 @@ export async function saveStory(
             }
         }
         
-        // If no ID or document not found with ID, search by title and author
-        if (!existingDoc) {
+        // Keep the legacy title lookup for classic stories. Interactive stories have their own routes and media.
+        if (!existingDoc && !storyData.interactive) {
              const q = query(
                 storiesCollection,
                 where('authorId', '==', author.id),
                 where('title', '==', storyData.title)
             );
             const querySnapshot = await getDocs(q);
-            if (!querySnapshot.empty) {
-                existingDoc = querySnapshot.docs[0];
+            existingDoc = querySnapshot.docs.find(candidate => !candidate.data().content?.interactive);
+            if (existingDoc) {
                 storyId = existingDoc.id;
             }
         }
@@ -78,14 +80,17 @@ export async function saveStory(
                 content: storyData,
                 emojis: storyInput.emojis || [],
                 description: storyInput.description || '',
+                length: storyInput.length,
+                tone: storyInput.tone,
             };
 
             if (imageUrl) {
                 dataToUpdate.imageUrl = imageUrl;
             }
             if (newAudioUrls) {
-                const existingAudioUrls = existingDoc.data()?.audioUrls || {};
-                dataToUpdate.audioUrls = { ...existingAudioUrls, ...newAudioUrls };
+                for (const [key, url] of Object.entries(newAudioUrls)) {
+                    dataToUpdate[`audioUrls.${key}`] = url;
+                }
             }
 
             await updateDoc(docRef, dataToUpdate).catch(error => {
@@ -112,6 +117,8 @@ export async function saveStory(
                 audioUrls: newAudioUrls || {},
                 emojis: storyInput.emojis || [],
                 description: storyInput.description || '',
+                length: storyInput.length,
+                tone: storyInput.tone,
                 createdAt: Timestamp.now()
             };
 

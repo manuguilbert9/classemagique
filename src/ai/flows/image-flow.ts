@@ -1,111 +1,59 @@
-
 'use server';
-/**
- * @fileOverview A flow to generate images using Gemini with image generation.
- *
- * - generateImage - A function that generates an image from a text prompt.
- * - ImageInput - The input type for the generateImage function.
- * - ImageOutput - The return type for the generateImage function.
- */
 
-import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import { googleAI } from '@genkit-ai/google-genai';
 import { uploadDataURI } from '@/services/storage';
 
 const ImageInputSchema = z.object({
-  storyTitle: z.string().describe('The title of the story'),
-  storyContent: z.string().describe('The content of the story to illustrate'),
-  tone: z.enum(['aventure', 'comique', 'effrayante', 'terrifiante', 'cauchemardesque']).describe('The tone of the story'),
+    storyTitle: z.string().trim().min(1),
+    storyContent: z.string().trim().min(1),
+    tone: z.enum(['aventure', 'comique', 'effrayante', 'terrifiante', 'cauchemardesque']),
 });
-export type ImageInput = z.infer<typeof ImageInputSchema>;
 
-const ImageOutputSchema = z.object({
-  imageUrl: z.string().describe('The generated image as a public Cloud Storage URL'),
-});
-export type ImageOutput = z.infer<typeof ImageOutputSchema>;
+export type ImageInput = z.infer<typeof ImageInputSchema>;
+export type ImageOutput = { imageUrl: string };
 
 const styleMap = {
-  aventure: 'style illustration de livre pour enfants, coloré et dynamique, aventureux, personnages expressifs et attachants',
-  comique: 'style cartoon humoristique, couleurs vives, expressions comiques et exagérées, personnages sympathiques et drôles',
-  effrayante: 'style conte de fées légèrement inquiétant, ambiance mystérieuse mais pas choquante, adapté littérature jeunesse, personnages fantastiques bienveillants',
-  terrifiante: 'style gothique doux, ambiance inquiétante mais stylisée pour jeune public, personnages mystérieux mais jamais monstrueux ou violents',
-  cauchemardesque: 'style Tim Burton et Coraline adapté pour enfants, gothique poétique, esthétique fantastique douce, personnages étranges mais charmants et non effrayants',
+    aventure: 'Une scène dynamique, des couleurs riches, des personnages expressifs.',
+    comique: 'Un dessin animé aux couleurs vives, avec des expressions comiques.',
+    effrayante: 'Un conte fantastique légèrement inquiétant, éclairé par des lueurs mystérieuses.',
+    terrifiante: 'Une ambiance gothique et mystérieuse, stylisée pour un jeune public.',
+    cauchemardesque: 'Une atmosphère onirique et gothique, avec des personnages étranges et attachants.',
 };
 
-const imageFlow = ai.defineFlow(
-  {
-    name: 'imageFlow',
-    inputSchema: ImageInputSchema,
-    outputSchema: ImageOutputSchema,
-  },
-  async (input) => {
-    const styleInstruction = styleMap[input.tone];
-
-    // Extract key elements from the story for the prompt
-    const imagePrompt = `Illustration de haute qualité pour une histoire destinée aux enfants.
-Sujet : ${input.storyContent.substring(0, 200)}.
-INSTRUCTIONS STRICTES :
-1.  **Style Artistique** : Le style doit être mystérieux et atmosphérique, inspiré par l'ambiance des illustrations de Chris Van Allsburg (comme dans "Les Mystères de Harris Burdick"), mais en couleurs riches et évocatrices. Utilise un éclairage dramatique, des ombres marquées et des angles de vue inhabituels pour créer une scène énigmatique.
-2.  **Contenu** : L'illustration peut contenir des personnages (humains ou créatures). Si des personnages sont présents, ils doivent avoir un design ADAPTÉ AUX ENFANTS, avec des traits doux et stylisés, jamais effrayants, violents ou cauchemardesque. Les personnages peuvent être mystérieux ou fantastiques, mais toujours bienveillants et accessibles pour un jeune public.
-3.  **Format** : Format portrait (3:4).
-4.  **Texte** : Pas de texte, de lettres ou de chiffres dans l'image.
-5.  **Ton** : Applique ce ton général : ${styleInstruction}.`;
-
-    const { media } = await ai.generate({
-      model: googleAI.model('gemini-2.5-flash-image-preview'),
-      prompt: imagePrompt,
-      config: {
-        responseModalities: ['IMAGE'],
-      },
-    });
-
-    if (!media) {
-      throw new Error('No image media returned from the model.');
-    }
-
-    console.log('📸 Genkit Media Response:', JSON.stringify(media, null, 2));
-
-    let publicUrl: string;
-
-    // Check if it's a data URI
-    if (media.url.startsWith('data:')) {
-      console.log('📦 Uploading Data URI...');
-      publicUrl = await uploadDataURI(media.url, 'story-images');
-    } else {
-      // It's likely a remote URL (e.g. from Google Cloud Storage temporary link)
-      console.log('🌐 Model returned remote URL:', media.url);
-
-      // Fetch the image data
-      try {
-        const response = await fetch(media.url);
-        if (!response.ok) throw new Error(`Failed to fetch image from remote URL: ${response.statusText}`);
-
-        const arrayBuffer = await response.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const base64 = buffer.toString('base64');
-        const mimeType = media.contentType || 'image/png'; // Default to png if unknown
-
-        const dataUri = `data:${mimeType};base64,${base64}`;
-
-        console.log('📦 Converted to Data URI, uploading...');
-        publicUrl = await uploadDataURI(dataUri, 'story-images');
-      } catch (fetchError: any) {
-        console.error('❌ Error processing remote URL:', fetchError);
-        // Fallback: try to return the remote URL directly if it's accessible (though it might expire)
-        // But for now, let's throw to see the error
-        throw new Error(`Failed to process remote image URL: ${fetchError.message}`);
-      }
-    }
-
-    console.log('✅ Image uploaded successfully:', publicUrl);
-
-    return {
-      imageUrl: publicUrl,
-    };
-  }
-);
-
 export async function generateImage(input: ImageInput): Promise<ImageOutput> {
-  return imageFlow(input);
+    const { storyTitle, storyContent, tone } = ImageInputSchema.parse(input);
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) throw new Error('OPENAI_API_KEY est nécessaire pour générer une illustration.');
+
+    const prompt = `Illustre le début d'un récit pour enfants comme une couverture de livre au format portrait 3:4.
+${styleMap[tone]}
+Fais ressortir les personnages et les lieux du début du récit, avec des traits doux et stylisés et une composition lisible.
+Ne représente aucune violence et n'ajoute ni texte, ni lettres, ni chiffres sur l'image.
+Titre et extrait à utiliser comme référence : ${JSON.stringify({ title: storyTitle.slice(0, 200), excerpt: storyContent.slice(0, 1200) })}`;
+
+    const response = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            model: 'gpt-image-2',
+            prompt,
+            size: '960x1280',
+            quality: 'medium',
+            output_format: 'webp',
+        }),
+        signal: AbortSignal.timeout(120_000),
+    });
+    if (!response.ok) {
+        const requestId = response.headers.get('x-request-id');
+        throw new Error(`GPT Image 2 a répondu avec le statut ${response.status}${requestId ? ` (${requestId})` : ''}.`);
+    }
+
+    const result = await response.json() as { data?: { b64_json?: string }[] };
+    const base64Image = result.data?.[0]?.b64_json;
+    if (typeof base64Image !== 'string' || !base64Image) throw new Error("GPT Image 2 n'a renvoyé aucune illustration.");
+
+    return { imageUrl: await uploadDataURI(`data:image/webp;base64,${base64Image}`, 'story-images') };
 }
