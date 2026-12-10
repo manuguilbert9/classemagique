@@ -24,6 +24,7 @@ export const interactiveScenesSchema = z.object({
 
 export const interactiveStorySchema = interactiveScenesSchema.extend({
     decisionCount: z.number().int().min(3).max(8),
+    protagonist: z.string().optional(),
 });
 
 export type InteractiveStory = z.infer<typeof interactiveStorySchema>;
@@ -78,4 +79,72 @@ export function validateInteractiveStory(story: InteractiveStory): void {
 
     visit(story.startSceneId, 0);
     if (depths.size !== scenes.size) invalid('scènes inaccessibles');
+}
+
+export const interactiveDraftSchema = z.object({
+    protagonist: z.string(),
+    opening: z.string(),
+    routes: z.array(z.object({
+        openingLabel: z.string(),
+        episodes: z.array(z.object({
+            text: z.string(),
+            choices: z.array(z.object({ label: z.string(), effect: z.string() })),
+        })),
+        endings: z.array(z.object({ text: z.string(), moral: z.string() })),
+    })),
+});
+
+export function buildInteractiveStory(draft: z.infer<typeof interactiveDraftSchema>, decisionCount: number): InteractiveStory {
+    const protagonist = draft.protagonist.trim();
+    if (!protagonist || protagonist.length > 50 || draft.routes.length !== 2 ||
+        draft.routes.some(route => route.episodes.length !== decisionCount - 1 || route.endings.length !== 2 ||
+            route.episodes.some(episode => !episode.text.trim() || episode.choices.length !== 2 ||
+                episode.choices.some(choice => !choice.effect.trim())) ||
+            route.endings.some(ending => !ending.text.trim()))) {
+        throw new Error('Deux parcours complets avec deux conséquences et deux fins par parcours sont attendus.');
+    }
+
+    const startSceneId = 'depart';
+    const scenes: InteractiveStory['scenes'] = [{
+        id: startSceneId,
+        text: draft.opening.trim(),
+        choices: draft.routes.map((route, index) => ({ label: route.openingLabel.trim(), nextSceneId: 'route-' + index + '-1' })),
+    }];
+
+    draft.routes.forEach((route, routeIndex) => {
+        const lane = 'route-' + routeIndex + '-';
+        const destination = (step: number, option: number) => lane + step + '-' + option;
+        route.episodes.forEach((episode, index) => {
+            const step = index + 1;
+            const choices = episode.choices.map((choice, option) => ({
+                label: choice.label.trim(),
+                nextSceneId: destination(step + 1, option),
+            }));
+            const previous = route.episodes[index - 1];
+            if (previous) {
+                previous.choices.forEach((choice, option) => {
+                    scenes.push({
+                        id: destination(step, option),
+                        text: choice.effect.trim() + ' ' + episode.text.trim(),
+                        choices,
+                    });
+                });
+            } else {
+                scenes.push({ id: lane + step, text: episode.text.trim(), choices });
+            }
+        });
+        const lastEpisode = route.episodes[route.episodes.length - 1];
+        route.endings.forEach((ending, option) => {
+            scenes.push({
+                id: destination(decisionCount, option),
+                text: lastEpisode.choices[option].effect.trim() + ' ' + ending.text.trim(),
+                choices: [],
+                moral: ending.moral.trim(),
+            });
+        });
+    });
+
+    const story = { startSceneId, decisionCount, protagonist, scenes };
+    validateInteractiveStory(story);
+    return story;
 }

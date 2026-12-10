@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { generateSpeech, type SpeechInput } from '@/ai/flows/tts-flow';
 import { generateImage, type ImageInput } from '@/ai/flows/image-flow';
 import { SyllableText } from '@/components/syllable-text';
+import { StoryReadingText } from '@/components/story-reading-text';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { UserContext } from '@/context/user-context';
 import { saveStory, getSavedStories, deleteStory, type SavedStory } from '@/services/stories';
@@ -468,7 +469,7 @@ export default function StoryBoxPage() {
                         )}
                     </div>
                     )}
-                <CardTitle className="font-headline text-4xl">{story.title}</CardTitle>
+                <CardTitle className="font-headline text-4xl"><StoryReadingText text={story.title} glossary={story.glossary} inline /></CardTitle>
                 <div className="flex justify-center gap-3 mt-4 flex-wrap">
                     <Button onClick={() => handleGenerateAudio(story.title, -1)} disabled={!canPlayAudio(-1)}>
                         {audioState[-1]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
@@ -482,13 +483,18 @@ export default function StoryBoxPage() {
                         {activeScene.choices.length ? `Choix ${route.length} sur ${interactiveStory.decisionCount}` : "Fin de l’histoire"}
                     </h2>
                 )}
+                <p className="text-sm text-muted-foreground">Survole ou touche un mot du texte pour voir sa définition.</p>
+                <span id="story-word-keyboard" className="sr-only">Utilise les flèches ou la touche Entrée pour voir les définitions.</span>
                 {paragraphs.map((paragraph, index) => {
                     const audioKey = activeScene ? `scene-${activeScene.id}-paragraph-${index}` : index;
                     return (
                     <div key={audioKey} className="space-y-3 border-b pb-4 last:border-b-0">
-                        <div className={cn("whitespace-pre-wrap font-body", getFontSize())}>
-                            {showSyllables ? <SyllableText text={paragraph} /> : <p>{paragraph}</p>}
-                        </div>
+                        <StoryReadingText
+                            text={paragraph}
+                            glossary={story.glossary}
+                            showSyllables={showSyllables}
+                            className={cn("whitespace-pre-wrap font-body", getFontSize())}
+                        />
                         <div className="flex flex-col items-start gap-2">
                             <Button onClick={() => handleGenerateAudio(paragraph, audioKey)} size="sm" variant="outline" disabled={!canPlayAudio(audioKey)}>
                                 {audioState[audioKey]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
@@ -500,7 +506,9 @@ export default function StoryBoxPage() {
                 })}
                 {!!activeScene?.choices.length && (
                     <section aria-labelledby="story-choice-heading" className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
-                        <h3 id="story-choice-heading" className="font-headline text-xl">Que fais-tu ?</h3>
+                        <h3 id="story-choice-heading" className="font-headline text-xl">
+                            {interactiveStory?.protagonist ? 'Que fait ' + interactiveStory.protagonist + ' ?' : 'Que se passe-t-il ensuite ?'}
+                        </h3>
                         <div className="grid gap-3">
                             {activeScene.choices.map(choice => (
                                 <Button
@@ -522,11 +530,13 @@ export default function StoryBoxPage() {
                 {moral && (
                 <div className="border-t pt-4 text-center">
                     <p className="font-semibold text-lg font-headline">Morale de l'histoire</p>
-                    {showSyllables ? (
-                        <div className="italic text-muted-foreground mt-2"><SyllableText text={moral}/></div>
-                    ) : (
-                        <p className="italic text-muted-foreground mt-2">{moral}</p>
-                    )}
+                    <StoryReadingText
+                        key={moralAudioKey}
+                        text={moral}
+                        glossary={story.glossary}
+                        showSyllables={showSyllables}
+                        className="italic text-muted-foreground mt-2"
+                    />
                     <div className="flex flex-col items-center gap-2 mt-2">
                         <Button onClick={() => handleGenerateAudio(moral, moralAudioKey)} size="sm" variant="outline" disabled={!canPlayAudio(moralAudioKey)}>
                                 {audioState[moralAudioKey]?.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Volume2 className="mr-2 h-4 w-4" />}
