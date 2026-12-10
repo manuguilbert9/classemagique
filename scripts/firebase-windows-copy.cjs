@@ -6,6 +6,7 @@
  * Usage: node --require ./scripts/firebase-windows-copy.cjs <firebase-cli> deploy ...
  * No installed package or Windows setting is changed. */
 if(process.platform==='win32'){
+  const fs=require('node:fs');
   const path=require('node:path');
   const childProcess=require('node:child_process');
   const nextUtils=require(path.join(path.dirname(process.argv[1]),'..','frameworks','next','utils.js'));
@@ -29,8 +30,27 @@ if(process.platform==='win32'){
   };
   const execSync=childProcess.execSync;
   childProcess.execSync=function(command,options){
+    const isFunctionsInstall = command === 'npm i --omit dev --no-audit' &&
+      options?.cwd && inside(options.cwd, path.join(root, '.firebase'));
+    if (isFunctionsInstall) {
+      // Firebase excludes nested node_modules from the upload. Install the exact
+      // external aliases requested by the Turbopack server chunks in Cloud Build.
+      const aliasesDir = path.join(options.cwd, '.next', 'node_modules');
+      if (fs.existsSync(aliasesDir)) {
+        const packagePath = path.join(options.cwd, 'package.json');
+        const manifest = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+        const aliases = fs.readdirSync(aliasesDir).flatMap(name => name.startsWith('@')
+          ? fs.readdirSync(path.join(aliasesDir, name)).map(pkg => name + '/' + pkg)
+          : [name]);
+        for (const alias of aliases.filter(name => /-[0-9a-f]{16}$/i.test(name))) {
+          const external = JSON.parse(fs.readFileSync(path.join(aliasesDir, alias, 'package.json'), 'utf8'));
+          manifest.dependencies[alias] = 'npm:' + external.name + '@' + external.version;
+        }
+        fs.writeFileSync(packagePath, JSON.stringify(manifest, null, 2));
+      }
+    }
     const result=execSync(command,options);
-    if(command==='npm i --omit dev --no-audit'&&options?.cwd&&inside(options.cwd,path.join(root,'.firebase'))){
+    if (isFunctionsInstall) {
       // Match the npm version used by the Node 24 Cloud Build image; npm 11.6
       // accepts peer entries that npm 11.19 correctly reports as incomplete.
       const npm='npm exec --yes --package=npm@11.19.1 -- npm';
