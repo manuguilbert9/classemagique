@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useTablet } from '@/context/tablet-context';
 import { usePeriod } from '@/context/period-context';
 import { useSearchParams } from 'next/navigation';
 import { UserContext } from '@/context/user-context';
@@ -19,6 +20,7 @@ const ROUNDS = 4;
 
 export function ProgressiveSession({ slug }: { slug: string }) {
   const period = usePeriod();
+  const tablet = useTablet();
   const exercise = getProgressiveExercise(slug)!;
   const { student } = useContext(UserContext);
   const params = useSearchParams();
@@ -29,9 +31,10 @@ export function ProgressiveSession({ slug }: { slug: string }) {
   const [results, setResults] = useState<ActivityResult[]>([]);
   const [finished, setFinished] = useState(false);
   const [session, setSession] = useState(0);
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'queued' | 'error'>('idle');
   const completedRound = useRef(-1);
   const saving = useRef(false);
+  const sessionId = useRef<string | undefined>(undefined);
   const saved = useRef(false);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
@@ -46,14 +49,15 @@ export function ProgressiveSession({ slug }: { slug: string }) {
     try {
       // A malformed homework link must never silently save a class score.
       if (homework && !date) throw new Error('Date du devoir manquante');
+      sessionId.current ??= crypto.randomUUID();
       const response = homework
-        ? await saveHomeworkResult({ userId: student.id, date: date!, skillSlug: slug, score: summarizeActivityResults(results).score,
+        ? await saveHomeworkResult({ sessionId: sessionId.current, userId: student.id, date: date!, skillSlug: slug, score: summarizeActivityResults(results).score,
           details: results.map((r, i) => activityDetail(`${exercise.name} — manche ${i + 1}`, r)) })
-        : await addScore({ userId: student.id, skill: slug, score: summarizeActivityResults(results).score,
+        : await addScore({ sessionId: sessionId.current, userId: student.id, skill: slug, score: summarizeActivityResults(results).score,
           details: results.map((r, i) => activityDetail(`${exercise.name} — manche ${i + 1}`, r)) });
-      if (!response.success) throw new Error(response.error);
+      if (!response.success && !('queued' in response && response.queued)) throw new Error(response.error);
       saved.current = true;
-      setSaveState('saved');
+      setSaveState(response.success ? 'saved' : 'queued');
     } catch {
       setSaveState('error');
     } finally {
@@ -63,6 +67,11 @@ export function ProgressiveSession({ slug }: { slug: string }) {
   useEffect(() => { if (finished && saveState === 'idle') void save(); }, [finished, saveState, save]);
   useEffect(() => { if (result) feedbackRef.current?.focus(); }, [result]);
   useEffect(() => { headingRef.current?.focus(); }, [round, session]);
+  useEffect(() => {
+    if (saveState === 'queued' && sessionId.current && tablet && !tablet.pending.has(sessionId.current)) {
+      setSaveState('saved');
+    }
+  }, [saveState, tablet]);
   const complete = (answer: ActivityResult) => {
     if (completedRound.current === round) return;
     completedRound.current = round;
@@ -71,10 +80,10 @@ export function ProgressiveSession({ slug }: { slug: string }) {
   if (finished) return <ExerciseFinished correct={summary.correct} total={ROUNDS} canRestart={!homework && saveState !== 'saving' && saveState !== 'error'}
     returnHref={returnHref} returnLabel={homework ? 'Retour aux devoirs' : 'Retour en classe'} onRestart={() => {
       setRound(0); setResults([]); setFinished(false); setSaveState('idle');
-      setSession(n => n + 1); completedRound.current = -1; saved.current = false;
+      setSession(n => n + 1); completedRound.current = -1; saved.current = false; sessionId.current = undefined;
     }}>
     <p className="mb-3">{summary.corrected > 0 ? `${summary.corrected} réponse(s) trouvée(s) après correction. Tu as terminé toutes les étapes.` : 'Toutes les étapes sont terminées.'}</p>
-    <div role="status" className="text-sm">{!student ? 'Mode découverte : aucun résultat enregistré sans profil élève.' : saveState === 'saved' ? 'Résultat enregistré.' : saveState === 'saving' ? 'Enregistrement du résultat…' : null}</div>
+    <div role="status" data-cm-result={saveState} className="text-sm">{!student ? 'Mode découverte : aucun résultat enregistré sans profil élève.' : saveState === 'queued' ? 'Résultat sur la tablette. Envoi à la reconnexion.' : saveState === 'saved' ? 'Résultat enregistré.' : saveState === 'saving' ? 'Enregistrement du résultat…' : null}</div>
     {saveState === 'error' && <div role="alert" className="space-y-3 rounded-xl bg-amber-50 p-4 text-amber-900"><p>Le résultat n’a pas pu être enregistré{homework && !date ? ' : la date du devoir manque dans le lien' : ''}. Garde cette page ouverte pour réessayer.</p><button type="button" onClick={() => void save()} className="min-h-12 rounded-xl border px-4 py-2 font-bold">Réessayer l’enregistrement</button></div>}
   </ExerciseFinished>;
   const Component = exercise.family === 'early' ? EarlyRound : exercise.family === 'french' ? FrenchRound : MathRound;

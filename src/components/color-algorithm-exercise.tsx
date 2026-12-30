@@ -8,7 +8,7 @@ import { Check, X, Play, RefreshCw, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserContext } from '@/context/user-context';
 import type { TirageDeCouleurs } from '@/lib/exercise-content/algorithme-couleurs';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import { ExerciseFinished } from '@/components/exercise/exercise-kit';
 import { addScore, ScoreDetail } from '@/services/scores';
 import { saveHomeworkResult } from '@/services/homework';

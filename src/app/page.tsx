@@ -84,7 +84,8 @@ export default function ModeSelectionPage() {
     e.preventDefault();
     if (name.trim() && code.trim()) {
       setIsLoggingIn(true);
-      const loggedInStudent = await loginStudent(name, code);
+      const tablet = document.documentElement.hasAttribute('data-cm-launcher');
+      const loggedInStudent = await loginStudent(name, code, tablet);
       setIsLoggingIn(false);
       if (loggedInStudent) {
         setStudent(loggedInStudent);

@@ -15,7 +15,7 @@ import { addScore, ScoreDetail } from '@/services/scores';
 import { saveHomeworkResult } from '@/services/homework';
 import { VirtualKeyboard } from './virtual-keyboard';
 import type { LettreAReconnaitre } from '@/lib/exercise-content/lettres-et-grilles';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import {
     AnswerFeedback,
     DELAI_NOUVEL_ESSAI,

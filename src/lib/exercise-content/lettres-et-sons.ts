@@ -5,7 +5,7 @@
  * passage d'élève. Il est désormais exécuté côté serveur pour que le contenu
  * puisse être mémorisé et partagé (voir `src/services/exercise-pool.ts`).
  *
- * Module serveur : le composant n'en importe que les types.
+ * Tirage commun au stock de la classe et à la tablette synchronisée.
  */
 
 import { syllableAttackData } from '../syllable-data';

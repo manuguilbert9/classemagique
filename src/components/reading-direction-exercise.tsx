@@ -10,7 +10,7 @@ import Link from 'next/link';
 import Confetti from 'react-dom-confetti';
 import { UserContext } from '@/context/user-context';
 import type { GrilleDeLecture } from '@/lib/exercise-content/lettres-et-grilles';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 
 const GRID_SIZE = 5;
 const TOTAL_ITEMS = GRID_SIZE * GRID_SIZE;

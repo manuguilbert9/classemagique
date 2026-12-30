@@ -25,7 +25,7 @@ import {
   type GameItem,
   type SeanceDeTri,
 } from '@/lib/exercise-content/tri-categories';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import {
   AnswerFeedback,
   DELAI_NOUVEL_ESSAI,

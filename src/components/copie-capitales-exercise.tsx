@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { UserContext } from '@/context/user-context';
 import { addScore, type ScoreDetail } from '@/services/scores';
 import { getHomeworkForStudent, saveHomeworkResult } from '@/services/homework';
+import { useTablet } from '@/context/tablet-context';
 import { profileForStudent } from '@/lib/homework-profiles';
 import { aUneFicheP2 } from '@/data/dictees/listes-cahier-p2';
 import { getStudents, updateStudent } from '@/services/students';
@@ -395,6 +396,7 @@ function ChoixDeLaListe({
 }) {
   const { student } = useContext(UserContext);
 
+  const personalOnly = !!useTablet();
   const [choixPrenoms, setChoixPrenoms] = useState<string>('moi');
   const [camarades, setCamarades] = useState<MotACopier[]>([]);
   const [semaineChoisie, setSemaineChoisie] = useState<string>('suivie');
@@ -408,6 +410,7 @@ function ChoixDeLaListe({
     let annule = false;
     async function chercherLaSemaine() {
       setSemaineSuivie(null);
+      if (personalOnly) return;
       if (!student) return;
       try {
         const devoirs = await getHomeworkForStudent(student.id, student.groupId);
@@ -421,7 +424,7 @@ function ChoixDeLaListe({
     return () => {
       annule = true;
     };
-  }, [student, isHomework, homeworkDate]);
+  }, [student, isHomework, homeworkDate, personalOnly]);
 
   useEffect(() => {
     if (student?.motsCopiePersonnalises?.length) {
@@ -441,6 +444,10 @@ function ChoixDeLaListe({
     async function chargerLesPrenoms() {
       if (!student) return;
       try {
+        if (personalOnly) {
+          setCamarades([{mot:student.name.trim().toUpperCase()}]);
+          return;
+        }
         const tous = await getStudents();
         const duGroupe = tous.filter((e) => e.groupId === student.groupId);
         const ordonnes = [
@@ -460,7 +467,7 @@ function ChoixDeLaListe({
     return () => {
       annule = true;
     };
-  }, [student]);
+  }, [student, personalOnly]);
 
   const lancerPrenoms = () => {
     if (camarades.length === 0) return;
@@ -512,13 +519,13 @@ function ChoixDeLaListe({
 
     setChargementPerso(true);
     // La liste est mémorisée pour ne pas avoir à la retaper à chaque séance.
-    if (student) {
+    if (student && !personalOnly) {
       updateStudent(student.id, { motsCopiePersonnalises: saisis }).catch((error) =>
         console.error('Impossible de mémoriser la liste :', error)
       );
     }
     const avecPictos = await Promise.all(
-      saisis.map(async (mot) => ({ mot: mot.toUpperCase(), picto: await chercherPictogramme(mot) }))
+      saisis.map(async (mot) => ({ mot: mot.toUpperCase(), picto: personalOnly ? pictogrammeDuMot(mot) : await chercherPictogramme(mot) }))
     );
     setChargementPerso(false);
     onStart(avecPictos, 'Ma liste');
@@ -540,8 +547,8 @@ function ChoixDeLaListe({
             Les prénoms
           </CardTitle>
           <CardDescription>
-            Son prénom et ceux de ses camarades, en capitales, avec leur photo quand elle est
-            renseignée dans le tableau de bord.
+            {personalOnly ? 'Ton prénom en capitales. Pour les photos et les autres prénoms, reconnecte la tablette.' :
+              'Son prénom et ceux de ses camarades, en capitales, avec leur photo quand elle est renseignée dans le tableau de bord.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -551,7 +558,7 @@ function ChoixDeLaListe({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="moi">Mon prénom, trois fois</SelectItem>
-              <SelectItem value="classe">Mon prénom et ceux de la classe</SelectItem>
+              <SelectItem value="classe" disabled={personalOnly}>Mon prénom et ceux de la classe</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -587,7 +594,7 @@ function ChoixDeLaListe({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="suivie">
+              <SelectItem value="suivie" disabled={personalOnly}>
                 La semaine de la classe
                 {semaineSuivie ? ` (semaine ${semaineSuivie})` : ''}
               </SelectItem>
@@ -655,8 +662,8 @@ function ChoixDeLaListe({
             Ma liste
           </CardTitle>
           <CardDescription>
-            Un mot par ligne. Les images sont cherchées automatiquement sur ARASAAC ; un mot inconnu
-            du portail est simplement affiché sans image. La liste est mémorisée pour la prochaine fois.
+            {personalOnly ? 'Un mot par ligne. Cette liste reste disponible pour la séance.' :
+              'Un mot par ligne. Les images disponibles viennent d’ARASAAC. La liste est mémorisée pour la prochaine fois.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

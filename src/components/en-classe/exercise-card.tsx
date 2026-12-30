@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { CheckCircle, ArrowRight } from 'lucide-react';
+import { useTablet } from '@/context/tablet-context';
+import { CheckCircle, ArrowRight, WifiOff } from 'lucide-react';
 import { categoryAccents, type Skill } from '@/lib/skills';
 import { cn } from '@/lib/utils';
 import { getProgressiveExercise } from '@/lib/progressive-exercises';
@@ -23,14 +24,19 @@ export function ExerciseCard({ skill, done = false, hideLevel = false, variant =
     const accent = categoryAccents[skill.category];
     const isHero = variant === 'hero';
     const progressive = getProgressiveExercise(skill.slug);
+    const tablet = useTablet();
+    const requiresNetwork = tablet && !tablet.connected && !tablet.canRun(skill.slug);
 
     return (
         <Link
             href={`/exercise/${skill.slug}`}
-            aria-label={`Pratiquer ${skill.name}`}
+            prefetch={tablet ? false : undefined}
+            aria-disabled={requiresNetwork || undefined}
+            aria-label={`Pratiquer ${skill.name}${requiresNetwork ? ' · Connexion nécessaire' : ''}`}
             className={cn(
                 'group relative flex flex-col items-center gap-2 rounded-[20px] border border-border bg-card text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg',
                 'border-t-4',
+                requiresNetwork && 'bg-muted text-muted-foreground',
                 accent.border,
                 isHero ? 'p-5' : 'p-3.5'
             )}
@@ -56,6 +62,7 @@ export function ExerciseCard({ skill, done = false, hideLevel = false, variant =
                 {skill.name}
             </h3>
 
+            {requiresNetwork && <span className="flex items-center gap-2 font-semibold"><WifiOff aria-hidden="true" size={20} />Connexion nécessaire</span>}
             {!hideLevel && progressive && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">Niveau {progressive.level}</span>}
 
             {!hideLevel && isHero && skill.progressionLabel && <span className="text-xs text-muted-foreground">{skill.progressionLabel}</span>}

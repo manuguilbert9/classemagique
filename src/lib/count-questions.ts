@@ -1,6 +1,5 @@
 
-'use server';
-
+// Générateur pur partagé entre la classe et la tablette.
 import type { Question, CountSettings } from './questions';
 import { avecDe } from './elision';
 

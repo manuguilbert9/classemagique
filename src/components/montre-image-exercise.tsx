@@ -16,7 +16,7 @@ import { saveHomeworkResult } from '@/services/homework';
 import { ScoreTube } from '@/components/score-tube';
 import { THEMES_ILLUSTRES, urlPictogramme } from '@/data/copie/liste-imagee';
 import { type MancheDesignation } from '@/lib/mots-images';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import { ExerciseFinished, ExerciseProgress } from '@/components/exercise/exercise-kit';
 
 /** Séance courte : l'élève se fatigue vite, mieux vaut terminer sur une réussite. */
@@ -236,7 +236,7 @@ export function MontreImageExercise() {
         <CardHeader className="text-center">
           <CardTitle className="font-headline text-3xl">Montre l&apos;image</CardTitle>
           <div className="flex justify-center pt-2">
-            <Button size="lg" onClick={() => dire(manche.cible.mot)} className="text-lg h-16 px-8">
+            <Button size="lg" data-cm-speech={manche.cible.mot} data-cm-index={index} onClick={() => dire(manche.cible.mot)} className="text-lg h-16 px-8">
               <Volume2 className="mr-3 h-7 w-7" />
               Réécouter
             </Button>

@@ -16,7 +16,7 @@ import { saveHomeworkResult } from '@/services/homework';
 import { ScoreTube } from '@/components/score-tube';
 import { THEMES_ILLUSTRES, urlPictogramme } from '@/data/copie/liste-imagee';
 import { type MancheDesignation } from '@/lib/mots-images';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import { ExerciseFinished, ExerciseProgress } from '@/components/exercise/exercise-kit';
 
 /** Séance courte, terminée avant la fatigue. */

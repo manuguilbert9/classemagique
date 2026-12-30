@@ -1,12 +1,13 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useContext, useCallback } from 'react';
+import { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
 import type { SkillLevel } from '@/lib/skills';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useTablet } from '@/context/tablet-context';
 import { usePeriod } from '@/context/period-context';
 import { periodPaths } from '@/lib/p3-practice';
 import { Circle, Flag, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Bot, KeyRound, RefreshCw, Play, Trash2, Undo2, ThumbsUp, X, Loader2 } from 'lucide-react';
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Label } from './ui/label';
 import { categoryStyles } from '@/lib/skills';
 import { findShortestPath, type LevelData, type Move, type Position, type Tile } from '@/lib/exercise-content/chemin-code';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import {
     AnswerFeedback,
     DELAI_NOUVEL_ESSAI,
@@ -35,6 +36,7 @@ import {
 
 export function CodedPathExercise() {
     const { student } = useContext(UserContext);
+    const tablet = useTablet();
     const preset = usePeriod()?.path;
     const periodLevel = preset === 'un' || preset === 'progressif' ? 'A' : 'B';
     const searchParams = useSearchParams();
@@ -51,7 +53,9 @@ export function CodedPathExercise() {
     const secondChance = useSecondChance();
     const [isFinished, setIsFinished] = useState(false);
     const [sessionScores, setSessionScores] = useState<number[]>([]);
-    const [hasBeenSaved, setHasBeenSaved] = useState(false);
+    const [resultState, setResultState] = useState<'idle'|'saving'|'saved'|'queued'|'error'>('idle');
+    const resultId = useRef<string | null>(null);
+    const saving = useRef(false);
     const [sessionDetails, setSessionDetails] = useState<ScoreDetail[]>([]);
     const [showConfetti, setShowConfetti] = useState(false);
     
@@ -260,23 +264,33 @@ export function CodedPathExercise() {
         setPath([]);
     }
 
-     useEffect(() => {
-        const saveResult = async () => {
-             if (isFinished && student && !hasBeenSaved && level) {
-                setHasBeenSaved(true);
-                const finalScore = sessionScores.length > 0 ? sessionScores.reduce((a, b) => a + b, 0) / sessionScores.length : 0;
-
-                if (isHomework && homeworkDate) {
-                    await saveHomeworkResult({
-            details: sessionDetails,
-            ...(preset ? {} : { numberLevelSettings: { level } }), userId: student.id, date: homeworkDate, skillSlug: 'coded-path', score: finalScore });
-                } else {
-                    await addScore({ userId: student.id, skill: 'coded-path', score: finalScore, details: sessionDetails, ...(preset ? {} : { numberLevelSettings: { level } }) });
-                }
-            }
+    useEffect(() => {
+        if (!isFinished || !student || !level || resultState !== 'idle' || saving.current) return;
+        const save = async () => {
+            saving.current = true;
+            setResultState('saving');
+            try {
+                if (isHomework && !homeworkDate) throw new Error('Date du devoir manquante');
+                resultId.current ??= crypto.randomUUID();
+                const data = {
+                    sessionId:resultId.current, userId:student.id, details:sessionDetails,
+                    score:sessionScores.length ? sessionScores.reduce((a,b) => a+b,0)/sessionScores.length : 0,
+                    ...(preset ? {} : {numberLevelSettings:{level}}),
+                };
+                const result = isHomework && homeworkDate
+                    ? await saveHomeworkResult({...data, date:homeworkDate, skillSlug:'coded-path'})
+                    : await addScore({...data, skill:'coded-path'});
+                setResultState(result.success ? 'saved' : result.queued ? 'queued' : 'error');
+            } catch { setResultState('error'); }
+            finally { saving.current = false; }
         };
-        saveResult();
-    }, [isFinished, student, hasBeenSaved, sessionDetails, isHomework, homeworkDate, level, sessionScores]);
+        void save();
+    }, [isFinished,student,level,resultState,isHomework,homeworkDate,preset,sessionScores,sessionDetails]);
+    useEffect(() => {
+        if (resultState === 'queued' && resultId.current && tablet && !tablet.pending.has(resultId.current)) {
+            setResultState('saved');
+        }
+    }, [resultState, tablet]);
 
     const restartExercise = () => {
         setCurrentLevelIndex(0);
@@ -285,7 +299,8 @@ export function CodedPathExercise() {
         secondChance.reset();
         setIsFinished(false);
         setSessionScores([]);
-        setHasBeenSaved(false);
+        resultId.current = null;
+        setResultState('idle');
         setSessionDetails([]);
     };
     
@@ -322,11 +337,20 @@ export function CodedPathExercise() {
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={sessionScores.filter(s => s > 0).length}
                 total={levels.length}
-                canRestart={!isHomework}
+                canRestart={!isHomework && resultState !== 'saving' && resultState !== 'error'}
                 onRestart={restartExercise}
                 returnHref={isHomework ? '/devoirs' : '/en-classe'}
                 returnLabel={isHomework ? 'Retour aux devoirs' : 'Retour en classe'}
-            />
+            >
+                {tablet && <p role="status" data-cm-result={resultState} className="text-sm">
+                    {resultState === 'saved' ? 'Résultat enregistré.' : resultState === 'queued' ?
+                        'Résultat sur la tablette. Envoi à la reconnexion.' : resultState === 'saving' ? 'Enregistrement du résultat…' : null}
+                </p>}
+                {resultState === 'error' && <div role="alert">
+                    Garde cette page ouverte.
+                    <Button type="button" onClick={() => setResultState('idle')}>Réessayer l’enregistrement</Button>
+                </div>}
+            </ExerciseFinished>
         );
     }
     

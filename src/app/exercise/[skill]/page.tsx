@@ -2,6 +2,7 @@
 'use client';
 
 import { PeriodGate } from '@/components/period-gate';
+import { useTablet } from '@/context/tablet-context';
 import { notFound, useParams, useSearchParams } from 'next/navigation';
 import { getSkillBySlug, categoryStyles } from '@/lib/skills';
 import { ExerciseWorkspace } from '@/components/exercise-workspace';
@@ -58,7 +59,7 @@ export default function ExercisePage() {
   const params = useParams();
   const searchParams = useSearchParams();
 
-  const skillSlug = typeof params.skill === 'string' ? params.skill : '';
+  const skillSlug = useTablet()?.skill ?? (typeof params.skill === 'string' ? params.skill : '');
   const from = searchParams.get('from');
 
   const skill = getSkillBySlug(skillSlug);

@@ -15,7 +15,7 @@ import { saveHomeworkResult } from '@/services/homework';
 import { ScoreTube } from './score-tube';
 import { Checkbox } from './ui/checkbox';
 import type { SoundQuestion } from '@/lib/exercise-content/lettres-et-sons';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import {
     DELAI_NOUVEL_ESSAI,
   AnswerFeedback,

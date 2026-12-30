@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { Check, Heart, Sparkles, Star, ThumbsUp, X, RefreshCw, Trash2, ArrowRight, Volume2, Keyboard, Gem } from 'lucide-react';
 import { AnalogClock } from '@/components/analog-clock';
 import { type Question, type AllSettings, type CalculationSettings as CalcSettings, type CurrencySettings as CurrSettings, type TimeSettings as TimeSettingsType, type CountSettings as CountSettingsType, type NumberLevelSettings, type PasseComposeSettings as PasseComposeSettingsType } from '@/lib/questions';
-import { getExerciseQuestions } from '@/services/exercise-pool';
+import { getExerciseQuestions } from '@/lib/tablet/series';
 import {
   DELAI_NOUVEL_ESSAI,
   AnswerFeedback,
@@ -479,6 +479,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
         }
 
         try {
+          if (!navigator.onLine) return;
           const userSkillHistory = await getScoresForUser(student.id, skill.slug);
           setScoreHistory(userSkillHistory);
         } catch (e) {
@@ -1081,7 +1082,7 @@ const renderWrittenToAudioQCM = () => (
                 </>
               ) : exerciseData.question}
               {exerciseData.textToSpeak && (
-                <Button variant="ghost" size="icon" onClick={() => handleSpeak(exerciseData.textToSpeak!)} className="ml-2">
+                <Button variant="ghost" size="icon" data-cm-speech={exerciseData.textToSpeak} data-cm-index={currentQuestionIndex} onClick={() => handleSpeak(exerciseData.textToSpeak!)} className="ml-2">
                     <Volume2 />
                 </Button>
               )}

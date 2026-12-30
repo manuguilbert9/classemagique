@@ -2,6 +2,7 @@
 
 'use client';
 
+import { useTablet } from '@/context/tablet-context';
 import { usePeriod } from '@/context/period-context';
 import { PeriodActivities } from '@/components/en-classe/period-activities';
 import { useContext, useEffect, useState } from 'react';
@@ -29,6 +30,7 @@ const nonToolSkills = allSkills.filter((skill) => !skill.isTool);
 
 export default function EnClassePage() {
   const period = usePeriod();
+  const tablet = useTablet();
   const { student, isLoading: isUserLoading } = useContext(UserContext);
   const [todaysSkills, setTodaysSkills] = useState<typeof allSkills | null>(null);
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
@@ -38,7 +40,7 @@ export default function EnClassePage() {
   const { totalUnreadCount } = useContext(ChatContext);
 
   useEffect(() => {
-      if (period === undefined) return;
+      if (period === undefined || tablet) return;
       let cancelled = false;
       async function determineEnabledSkills() {
         if (!student) {
@@ -99,9 +101,12 @@ export default function EnClassePage() {
         determineEnabledSkills();
       }
       return () => { cancelled = true; };
-  }, [student, isUserLoading, period]);
+  }, [student, isUserLoading, period, tablet]);
 
-  if (period === undefined || isLoading || isUserLoading) {
+  const featured = tablet ? nonToolSkills.filter(s => tablet.snapshot.student.misEnAvant?.includes(s.slug)) : todaysSkills;
+  const completed = tablet?.completed ?? skillsCompletedToday;
+
+  if (period === undefined || (!tablet && isLoading) || isUserLoading) {
     return (
         <main className="container mx-auto px-4 py-8">
             <Skeleton className="h-32 w-full rounded-[26px] mb-8" />
@@ -145,7 +150,7 @@ export default function EnClassePage() {
           <PeriodActivities
             selection={period}
             today={student.misEnAvantSource !== 'auto' && student.misEnAvantUpdatedAt === dateDuJourLocal() ? student.misEnAvant ?? [] : []}
-            completed={skillsCompletedToday}
+            completed={completed}
           />
         ) : <>
         {/* Les outils : jamais notés, toujours accessibles, quoi que le professeur ait mis en avant. */}
@@ -169,13 +174,13 @@ export default function EnClassePage() {
             <h2 className="text-2xl font-bold font-headline">Aujourd&apos;hui</h2>
             <span className="text-sm text-muted-foreground">Choisi pour toi par ton enseignant</span>
           </div>
-          {todaysSkills && todaysSkills.length > 0 ? (
+          {featured && featured.length > 0 ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {todaysSkills.map((skill) => (
+              {featured.map((skill) => (
                 <ExerciseCard
                   key={skill.slug}
                   skill={skill}
-                  done={skillsCompletedToday.has(skill.slug)}
+                  done={completed.has(skill.slug)}
                   variant="hero"
                 />
               ))}
@@ -208,7 +213,7 @@ export default function EnClassePage() {
           </button>
           {tiroirOuvert && (
             <div className="mt-4">
-              <ExercisesExplorer skills={nonToolSkills} skillsCompletedToday={skillsCompletedToday} />
+              <ExercisesExplorer skills={nonToolSkills} skillsCompletedToday={completed} />
             </div>
           )}
         </section>

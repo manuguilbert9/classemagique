@@ -38,6 +38,7 @@ export interface ScoreDetail {
 export interface Score {
     id: string;
     sessionId?: string;
+    completedAt?: number; // Heure de fin sur la tablette, même si la transmission est différée.
     metadata?: {tables?: number[]; level?: string; unit?: 'percent' | 'MCLM' | 'count' | 'completion'; durationSeconds?: number; mode?: string; assistance?: string[]; text?: string; wordsRead?: number; errors?: number};
     context?: 'classroom' | 'homework';
     homeworkDate?: string;
@@ -65,7 +66,13 @@ export async function persistResult(scoreData: Omit<Score, 'id' | 'createdAt'> &
         let nuggetsEarned = 0;
         await runTransaction(db, async transaction => {
             const previous = await transaction.get(scoreRef);
-            if (previous.exists()) return;
+            if (previous.exists()) {
+                const existing = previous.data();
+                if (existing.userId !== scoreData.userId || existing.skill !== scoreData.skill) {
+                    throw new Error('Résultat incohérent.');
+                }
+                return;
+            }
             const student = await transaction.get(studentRef);
             if (!student.exists()) throw new Error('Élève introuvable.');
             const rewardScore = scoreData.metadata?.unit === 'count'
@@ -73,7 +80,9 @@ export async function persistResult(scoreData: Omit<Score, 'id' | 'createdAt'> &
                 : scoreData.score;
             nuggetsEarned = calculateNuggets(rewardScore, scoreData.skill);
             const data = JSON.parse(JSON.stringify({...scoreData, details: scoreData.details || []}));
-            const createdAt = Timestamp.now();
+            const completed = scoreData.completedAt;
+            const createdAt = completed && Number.isSafeInteger(completed) && completed > 0 && completed <= Date.now() + 300000
+                ? Timestamp.fromMillis(completed) : Timestamp.now();
             transaction.set(scoreRef, {...data, createdAt});
             if (scoreData.homeworkDate) transaction.set(doc(db, 'homeworkResults', scoreData.sessionId), {...data, skillSlug:scoreData.skill, date:scoreData.homeworkDate, createdAt});
             transaction.update(studentRef, {nuggets: (student.data().nuggets || 0) + nuggetsEarned});

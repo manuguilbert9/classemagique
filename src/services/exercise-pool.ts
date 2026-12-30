@@ -66,6 +66,8 @@ interface PoolContext {
    * début du stock, et repasser l'exercice ne consomme rien.
    */
   reuseFromStart?: boolean;
+  /** Préparer une série pour la tablette sans consommer les questions de l’élève. */
+  previewOnly?: boolean;
 }
 
 export interface PooledContentOptions {
@@ -78,6 +80,8 @@ export interface PooledContentOptions {
    * l'exercice ne déclenche aucune génération.
    */
   reuseFromStart?: boolean;
+  /** Préparer une série pour la tablette sans consommer les questions de l’élève. */
+  previewOnly?: boolean;
 }
 
 /**
@@ -116,6 +120,7 @@ export async function getPooledContent<T extends PooledItem>(
     settings,
     studentId: options?.studentId ?? null,
     reuseFromStart: options?.reuseFromStart ?? false,
+    previewOnly: options?.previewOnly ?? false,
   };
 
   try {
@@ -143,7 +148,7 @@ async function serveFromPool(
   const deadline = Date.now() + MAX_WAIT_MS;
 
   while (true) {
-    const claim = await claimFromPool(ref, schoolDay, meta, studentKey, count, context.reuseFromStart);
+    const claim = await claimFromPool(ref, schoolDay, meta, studentKey, count, context.reuseFromStart, context.previewOnly);
 
     if (claim.status === 'ready') {
       return claim.items;
@@ -151,14 +156,14 @@ async function serveFromPool(
 
     if (claim.status === 'generate') {
       const fresh = await generateBatch(generator, count - claim.have, context);
-      return commitBatch(ref, schoolDay, meta, studentKey, count, fresh, context.reuseFromStart);
+      return commitBatch(ref, schoolDay, meta, studentKey, count, fresh, context.reuseFromStart, context.previewOnly);
     }
 
     // Un autre élève est déjà en train de générer : on attend son contenu
     // plutôt que d'en produire un deuxième en parallèle.
     if (Date.now() >= deadline) {
       const fresh = await generateBatch(generator, count - claim.have, context);
-      return commitBatch(ref, schoolDay, meta, studentKey, count, fresh, context.reuseFromStart);
+      return commitBatch(ref, schoolDay, meta, studentKey, count, fresh, context.reuseFromStart, context.previewOnly);
     }
     await sleep(POLL_INTERVAL_MS);
   }
@@ -180,7 +185,8 @@ async function claimFromPool(
   meta: { skill: string; level: string | null; settingsKey: string },
   studentKey: string,
   count: number,
-  reuseFromStart = false
+  reuseFromStart = false,
+  previewOnly = false
 ): Promise<Claim> {
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
@@ -210,7 +216,7 @@ async function claimFromPool(
     const available = Math.max(0, items.length - cursor);
 
     if (available >= count) {
-      if (!reuseFromStart) {
+      if (!reuseFromStart && !previewOnly) {
         transaction.update(ref, {
           [`cursors.${studentKey}`]: cursor + count,
           updatedAt: new Date().toISOString(),
@@ -236,7 +242,8 @@ async function commitBatch(
   studentKey: string,
   count: number,
   fresh: PooledItem[],
-  reuseFromStart = false
+  reuseFromStart = false,
+  previewOnly = false
 ): Promise<PooledItem[]> {
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
@@ -258,7 +265,7 @@ async function commitBatch(
       ...fresh.map((item, index) => ('id' in item ? { ...item, id: base.length + index + 1 } : item)),
     ];
     const slice = items.slice(cursor, cursor + count);
-    if (!reuseFromStart) cursors[studentKey] = cursor + slice.length;
+    if (!reuseFromStart && !previewOnly) cursors[studentKey] = cursor + slice.length;
 
     const nowIso = new Date().toISOString();
     transaction.set(

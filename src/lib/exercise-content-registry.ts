@@ -13,21 +13,15 @@
  * composant client. Le point d'entrée public est `getExerciseQuestions`.
  */
 
+import { SHARED_GENERATORS } from './exercise-content/shared';
 import { generateQuestions, type AllSettings, type Question } from './questions';
 import { generatePlaceValueTableQuestion } from './place-value-table-questions';
-import { generateLettresEtSonsQuestions } from './exercise-content/lettres-et-sons';
-import { progressionDesChoix, tirerSerie } from './mots-images';
 import { generateSubtractionTrainingSet } from './subtraction-training-questions';
 import { generateProblem, type ProblemCategory } from '@/ai/flows/word-problems-flow';
 import { generateSommeDixProblems, generateSommesAComposer } from './exercise-content/calcul-simple';
 import { generateSonAnQuestions, generateSonInQuestions } from './exercise-content/sons';
 import { generateMbpQuestions } from './exercise-content/regle-mbp';
-import { generateGrillesDeLecture, generateLettresAReconnaitre } from './exercise-content/lettres-et-grilles';
 import { generateCalculsPoses } from './exercise-content/calcul-pose';
-import { generateManchesComptage } from './exercise-content/comptage';
-import { generateSeancesDeTri } from './exercise-content/tri-categories';
-import { generateTiragesDeCouleurs } from './exercise-content/algorithme-couleurs';
-import { generateCheminsCodes } from './exercise-content/chemin-code';
 import { generateWordFamilies } from '@/ai/flows/generate-word-families-flow';
 import { generatePhrasesAdjectif, generatePhrasesNom } from './exercise-content/grammaire';
 import { generateTextesACompter } from './exercise-content/compter-phrases';
@@ -97,11 +91,9 @@ const problemesDeCategorie =
   };
 
 export const POOLED_GENERATORS: Record<string, PooledContentGenerator> = {
+  ...SHARED_GENERATORS,
   // — Vague 1 : les exercices déjà routés par `generateQuestions` —
   'time': viaGenerateQuestions('time'),
-  'denombrement': viaGenerateQuestions('denombrement'),
-  'keyboard-count': viaGenerateQuestions('keyboard-count'),
-  'ecoute-les-nombres': viaGenerateQuestions('ecoute-les-nombres'),
   'nombres-complexes': viaGenerateQuestions('nombres-complexes'),
   'lire-les-nombres': viaGenerateQuestions('lire-les-nombres'),
   'syllabe-attaque': viaGenerateQuestions('syllabe-attaque'),
@@ -123,16 +115,6 @@ export const POOLED_GENERATORS: Record<string, PooledContentGenerator> = {
   },
 
   // — Vague 2 : générateurs extraits des composants —
-  'lettres-et-sons': async ({ count }) => generateLettresEtSonsQuestions(count),
-
-  // Les manches de désignation sont tirées par séries cohérentes : un lot
-  // correspond exactement à une séance, la progression du nombre de choix est
-  // donc préservée pour chaque élève.
-  'mot-image': async ({ count, settings }) =>
-    tirerSerie(settings?.theme ?? 'tous', count, 3),
-  'montre-image': async ({ count, settings }) =>
-    tirerSerie(settings?.theme ?? 'tous', count, progressionDesChoix),
-
   // La série des trois soustractions progressives forme un tout : on la produit
   // d'un bloc, ce qui garde la progression intacte pour chaque élève.
   'subtraction-training': async ({ count }) => {
@@ -156,8 +138,6 @@ export const POOLED_GENERATORS: Record<string, PooledContentGenerator> = {
   'son-an': async ({ count }) => generateSonAnQuestions(count),
   'son-in': async ({ count }) => generateSonInQuestions(count),
   'regle-mbp': async ({ count }) => generateMbpQuestions(count),
-  'letter-recognition': async ({ count }) => generateLettresAReconnaitre(count),
-  'reading-direction': async ({ count, settings }) => generateGrillesDeLecture(count, settings?.taille ?? 25),
   'long-calculation': async ({ count, settings }) => generateCalculsPoses(settings?.level ?? 'B', count),
   'reperer-nom': async ({ count, settings }) => generatePhrasesNom(settings?.level ?? 'B', count),
   'reperer-adjectif': async ({ count, settings }) => generatePhrasesAdjectif(settings?.level ?? 'B', count),
@@ -166,11 +146,6 @@ export const POOLED_GENERATORS: Record<string, PooledContentGenerator> = {
   'phrase-construction': async ({ count, settings }) => generatePhrasesAConstruire(settings?.level ?? 'B', count),
   'compter-phrases': async ({ count, settings }) => generateTextesACompter(settings?.level ?? 'B', count),
   'jumbled-words': async ({ count, settings }) => generateMotsMelanges(settings?.words ?? [], count),
-  'comptage-pointage': async ({ count }) => generateManchesComptage(count),
-  'category-sorting': async ({ count }) => generateSeancesDeTri(count),
-  'color-algorithm': async ({ count, settings }) =>
-    generateTiragesDeCouleurs(count, settings?.cles ?? [], settings?.combien ?? 2),
-  'coded-path': async ({ count, settings }) => generateCheminsCodes(settings?.level ?? 'A', count),
 
   // Les familles de mots : un appel à l'IA par liste et par journée, au lieu
   // d'un appel par élève et par passage.

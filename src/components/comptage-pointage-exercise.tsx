@@ -15,7 +15,7 @@ import { ScoreTube } from '@/components/score-tube';
 import { VirtualKeyboard } from '@/components/virtual-keyboard';
 import { avecDe } from '@/lib/elision';
 import type { Manche } from '@/lib/exercise-content/comptage';
-import { getPooledContent } from '@/services/exercise-pool';
+import { getPooledContent } from '@/lib/tablet/series';
 import {
   AnswerFeedback,
   DELAI_NOUVEL_ESSAI,
