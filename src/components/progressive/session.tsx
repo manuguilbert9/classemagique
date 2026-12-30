@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { usePeriod } from '@/context/period-context';
 import { useSearchParams } from 'next/navigation';
 import { UserContext } from '@/context/user-context';
 import { addScore } from '@/services/scores';
@@ -17,6 +18,7 @@ import { SpeakButton } from './shared';
 const ROUNDS = 4;
 
 export function ProgressiveSession({ slug }: { slug: string }) {
+  const period = usePeriod();
   const exercise = getProgressiveExercise(slug)!;
   const { student } = useContext(UserContext);
   const params = useSearchParams();
@@ -77,7 +79,7 @@ export function ProgressiveSession({ slug }: { slug: string }) {
   </ExerciseFinished>;
   const Component = exercise.family === 'early' ? EarlyRound : exercise.family === 'french' ? FrenchRound : MathRound;
   return <section className="space-y-6 rounded-2xl bg-card p-4 sm:p-7" aria-label={exercise.name} aria-busy={!ready}>
-    <div ref={headingRef} tabIndex={-1} className="space-y-3 outline-none"><p className="text-center text-sm font-semibold text-muted-foreground">Niveau {exercise.level} · {exercise.category}</p><ExerciseProgress current={round} total={ROUNDS} results={results.map(r => r.mistakes.length ? 'corrected' : 'correct')} /></div>
+    <div ref={headingRef} tabIndex={-1} className="space-y-3 outline-none"><p className="text-center text-sm font-semibold text-muted-foreground">{period === null && <>Niveau {exercise.level} · </>}{exercise.category}</p><ExerciseProgress current={round} total={ROUNDS} results={results.map(r => r.mistakes.length ? 'corrected' : 'correct')} /></div>
     {/* Keep the final visual proof visible until the pupil explicitly continues. */}
     <fieldset disabled={!ready || !!result} className="min-w-0"><Component key={`${slug}:${session}:${round}`} slug={slug} round={round} onComplete={complete} /></fieldset>
     {result && <div ref={feedbackRef} tabIndex={-1} className="space-y-4 outline-none"><AnswerFeedback status={result.mistakes.length ? 'corrected' : 'correct'} />{result.reviewSpeech && <div className="text-center"><SpeakButton text={result.reviewSpeech} /></div>}<div className="text-center"><button type="button" onClick={() => round === ROUNDS - 1 ? setFinished(true) : setRound(n => n + 1)} className="min-h-14 rounded-xl bg-primary px-6 py-3 text-xl font-bold text-primary-foreground focus-visible:ring-4 focus-visible:ring-primary/40">{round === ROUNDS - 1 ? 'Voir mon bilan' : 'Continuer'}</button></div></div>}

@@ -3,6 +3,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { usePeriod } from '@/context/period-context';
+import { canOpen } from '@/lib/p3-selection';
 import { getSkillBySlug } from '@/lib/skills';
 import { Button } from '@/components/ui/button';
 import { SyllableText } from '../syllable-text';
@@ -15,7 +17,9 @@ interface ChatMessageContentProps {
 }
 
 export function ChatMessageContent({ text, colorizeSyllables }: ChatMessageContentProps) {
-    const parts = text.split(EXERCISE_URL_REGEX);
+    const period = usePeriod();
+    const parts = text.split(period === null ? EXERCISE_URL_REGEX :
+      /(https:\/\/(?:studio--classemagique2\.us-central1\.hosted\.app|classemagique--classemagique2\.us-east4\.hosted\.app|classemagique2\.(?:web\.app|firebaseapp\.com))\/exercise\/([a-zA-Z0-9-]+))/g);
 
     return (
         <span>
@@ -26,10 +30,11 @@ export function ChatMessageContent({ text, colorizeSyllables }: ChatMessageConte
                     const skillSlug = parts[index + 1];
                     const skill = getSkillBySlug(skillSlug);
 
+                    if (!canOpen(period, skillSlug)) return <span key={index}>Activité fermée</span>;
                     if (skill) {
                         return (
                             <Button asChild key={index} size="sm" className="h-auto py-1 px-2 my-1">
-                                <Link href={url}>
+                                <Link href={period ? '/exercise/' + skillSlug : url}>
                                     <span className="mr-2 h-4 w-4">{skill.icon}</span>
                                     {skill.name}
                                 </Link>

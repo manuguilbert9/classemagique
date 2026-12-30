@@ -32,8 +32,9 @@ export function addPair(pairs: Pair[], flower: number, rabbit: number, count: nu
   if (!Number.isInteger(flower) || !Number.isInteger(rabbit) || flower < 0 || flower > count || rabbit < 0 || rabbit >= count || pairs.some(p => p.flower === flower || p.rabbit === rabbit)) return pairs;
   return [...pairs, { flower, rabbit }];
 }
-export function compareCollections(round: number) {
-  const [left, right] = [[2, 3], [4, 2], [3, 3], [1, 4]][round % 4];
+export function compareCollections(round: number, period = false) {
+  const pairs = period ? [[4, 5], [4, 4], [5, 4], [5, 5]] : [[2, 3], [4, 2], [3, 3], [1, 4]];
+  const [left, right] = pairs[round % 4];
   return { left, right, expected: left === right ? 'autant' : left > right ? 'gauche' : 'droite' };
 }
 export function wordChoice(round: number) {

@@ -2,6 +2,10 @@
 
 'use server';
 
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE, SESSION_MAX_AGE, sessionFor } from '@/lib/p3-session';
+import { P3_END, parseP3Config } from '@/lib/p3-selection';
+import { parisDate } from '@/lib/homework-period';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, setDoc, deleteDoc, runTransaction, writeBatch } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -254,6 +258,14 @@ export async function loginStudent(name: string, code: string): Promise<Student 
         for (const doc of querySnapshot.docs) {
             const studentData = doc.data();
             if (studentData.name.toLowerCase() === name.trim().toLowerCase() && studentData.code === code) {
+                const config = parseP3Config(process.env.CLASSE_MAGIQUE_P3);
+                if (config && parisDate() <= P3_END) {
+                    const jar = await cookies();
+                    jar.set(SESSION_COOKIE, sessionFor(config.sessionKey, doc.id, Date.now()), {
+                        httpOnly: true, secure: process.env.NODE_ENV === 'production',
+                        sameSite: 'strict', path: '/', maxAge: SESSION_MAX_AGE,
+                    });
+                }
                 return {
                     id: doc.id,
                     name: studentData.name,

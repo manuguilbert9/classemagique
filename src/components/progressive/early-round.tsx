@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Choice, SpeakButton, useRoundFeedback } from './shared';
 import type { RoundProps } from './types';
+import { usePeriod } from '@/context/period-context';
 import { usefulObject, MAGIC_OBJECTS, actionPair, pairingCount, addPair, compareCollections, wordChoice, sceneChoice, flowerOrder, trainSequence, type Pair, type SceneAction } from '@/lib/progressive/early-data';
 
 function Prompt({ text }: { text: string }) {
@@ -42,7 +43,7 @@ export function EarlyRound({ slug, round, onComplete }: RoundProps & { slug: str
   const [flower, setFlower] = useState<number | null>(null);
   const [comparison, setComparison] = useState(false);
   const [revealed, setRevealed] = useState(0);
-  const comparisonData = compareCollections(round);
+  const comparisonData = compareCollections(round, !!usePeriod());
   const distributionComplete = slug === 'donne-a-chacun' && pairs.length === pairingCount(round);
   useEffect(() => {
     if (!distributionComplete || !('speechSynthesis' in window)) return;

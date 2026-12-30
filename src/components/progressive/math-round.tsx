@@ -6,6 +6,8 @@ import type { RoundProps } from './types';
 import { BorrowingBoard } from './borrowing-board';
 import { MidpointBoard } from './midpoint-board';
 import { MeasurementBoard } from './measurement-board';
+import { usePeriod } from '@/context/period-context';
+import { periodOperation } from '@/lib/p3-practice';
 import { neighbors, operations, estimates } from '@/lib/progressive/math-data';
 
 function Prompt({ children, speech }: { children: ReactNode; speech?: string }) {
@@ -18,6 +20,7 @@ function Validate({ disabled = false }: { disabled?: boolean }) {
   return <button type="submit" disabled={disabled} className="min-h-14 rounded-xl bg-primary px-6 py-3 text-lg font-bold text-primary-foreground disabled:opacity-40 focus-visible:ring-4 focus-visible:ring-primary/40">Vérifier</button>;
 }
 export function MathRound({ slug, round, onComplete }: RoundProps & { slug: string }) {
+  const preset = usePeriod()?.operation;
   const feedback = useRoundFeedback(onComplete);
   const [step, setStep] = useState(0);
   const [first, setFirst] = useState('');
@@ -32,9 +35,9 @@ export function MathRound({ slug, round, onComplete }: RoundProps & { slug: stri
       <form className="space-y-5 text-center" onSubmit={e => { e.preventDefault(); feedback.check(`${first === '' ? '' : Number(first)},${second === '' ? '' : Number(second)}`, `${n - 1},${n + 1}`, () => feedback.finish(`${first} < ${n} < ${second}`, `${n - 1} < ${n} < ${n + 1}`)); }}>
         <div className="flex flex-wrap items-end justify-center gap-3"><NumberBox label="Juste avant" value={first} onChange={setFirst} /><span className="pb-4 text-3xl">&lt; {n} &lt;</span><NumberBox label="Juste après" value={second} onChange={setSecond} /></div><Validate disabled={first === '' || second === ''} /></form></>;
   } else if (slug === 'choisir-operation') {
-    const q = operations[round % operations.length];
+    const q = preset ? periodOperation(preset, round) : operations[round % operations.length];
     content = <><Prompt speech={`${q.story} Combien de fleurs y a-t-il maintenant ?`}>{q.story}</Prompt>
-      <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-4"><h3 className="mb-3 text-center font-bold">Au début : {q.start} fleurs dans le vase</h3><div className="flex flex-wrap justify-center gap-2 text-3xl" aria-label={`${q.start} fleurs, ${q.sign === '−' ? `${q.change} sont retirées` : `${q.change} arrivent ensuite`}`}>{Array.from({ length: q.start }, (_, i) => <span key={i} className={q.sign === '−' && i >= q.start - q.change ? 'relative rounded-lg border-2 border-dashed border-amber-500 bg-amber-50 p-1' : 'p-1'} aria-hidden="true">🌷{q.sign === '−' && i >= q.start - q.change && <span className="absolute inset-0 flex items-center justify-center text-4xl text-slate-700">╱</span>}</span>)}{q.sign === '+' && <span className="flex items-center gap-2 rounded-xl border-2 border-dashed border-amber-500 bg-amber-50 p-1"><span className="text-xl">←</span>{Array.from({ length: q.change }, (_, i) => <span key={i} aria-hidden="true">🌷</span>)}</span>}</div><p className="mt-3 text-center">{q.sign === '+' ? `${q.change} fleurs sont apportées au vase.` : `Les ${q.change} fleurs barrées sont emportées.`}</p></div>
+      <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-4"><h3 className="mb-3 text-center font-bold">Au début : {q.start} fleurs dans le vase</h3><div className="flex flex-wrap justify-center gap-2 text-3xl" aria-label={`${q.start} fleurs, ${q.sign === '−' ? `${q.change} sont retirées` : `${q.change} arrivent ensuite`}`}>{Array.from({ length: q.start }, (_, i) => <span key={i} className={q.sign === '−' && i >= q.start - q.change ? 'relative rounded-lg border-2 border-dashed border-amber-500 bg-amber-50 p-1' : 'p-1'} aria-hidden="true">🌷{q.sign === '−' && i >= q.start - q.change && <span className="absolute inset-0 flex items-center justify-center text-4xl text-slate-700">╱</span>}</span>)}{q.sign === '+' && <span className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border-2 border-dashed border-amber-500 bg-amber-50 p-1"><span className="text-xl">←</span>{Array.from({ length: q.change }, (_, i) => <span key={i} aria-hidden="true">🌷</span>)}</span>}</div><p className="mt-3 text-center">{q.sign === '+' ? `${q.change} fleurs sont apportées au vase.` : `Les ${q.change} fleurs barrées sont emportées.`}</p></div>
 
       {step === 0 ? <><p className="text-center text-xl">Quelle opération raconte la situation ?</p><div className="flex justify-center gap-3">{['+', '−', '?'].map(v => <Choice key={v} ariaLabel={v === '+' ? 'Addition' : v === '−' ? 'Soustraction' : 'Je ne sais pas encore'} onClick={() => { if (v === '?') { setHelp(true); feedback.check('Besoin d’aide', q.sign, () => {}); } else feedback.check(v, q.sign, () => setStep(1)); }}>{v}</Choice>)}</div>{help && <p className="rounded-xl bg-sky-50 p-4">Si des fleurs arrivent, la collection augmente. Si des fleurs partent, elle diminue.</p>}</> : <form className="space-y-5 text-center" onSubmit={e => { e.preventDefault(); submitNumber(first, q.result, () => feedback.finish(`${q.start} ${q.sign} ${q.change} = ${first}`, String(q.result))); }}><p className="text-3xl font-bold">{q.start} {q.sign} {q.change} = ?</p><NumberBox label="Nombre de fleurs maintenant" value={first} onChange={setFirst} /><Validate disabled={first === ''} /></form>}</>;
   } else if (slug === 'calcul-raisonnable') {

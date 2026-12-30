@@ -11,7 +11,9 @@ import { UserContext } from '@/context/user-context';
 import { addScore, ScoreDetail } from '@/services/scores';
 import { saveHomeworkResult } from '@/services/homework';
 import { ScoreTube } from './score-tube';
-import { currency, formatCurrency } from '@/lib/currency';
+import { usePeriod } from '@/context/period-context';
+import { periodMoney, priceLabel } from '@/lib/p3-practice';
+import { currency, formatCurrency as standardCurrency } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import type { SommeAComposer } from '@/lib/exercise-content/calcul-simple';
@@ -25,7 +27,7 @@ import {
     type FeedbackStatus,
 } from '@/components/exercise/exercise-kit';
 
-const NUM_QUESTIONS = 5;
+
 
 interface CurrencyItem {
     name: string;
@@ -36,6 +38,10 @@ interface CurrencyItem {
 
 export function SumCompositionExercise() {
     const { student } = useContext(UserContext);
+    const preset = usePeriod()?.money;
+    const series = preset ? periodMoney(preset) : null;
+    const formatCurrency = series ? priceLabel : standardCurrency;
+    const total = series?.targets.length ?? 5;
     const searchParams = useSearchParams();
     const isHomework = searchParams.get('from') === 'devoirs';
     const homeworkDate = searchParams.get('date');
@@ -56,21 +62,26 @@ export function SumCompositionExercise() {
     // Helper to round to 2 decimals to avoid float issues
     const round = (num: number) => Math.round(num * 100) / 100;
 
-    // Available currency: 1€, 2€, 5€ only
     const availableCurrency = useMemo(() => {
-        return currency.filter(c => c.value === 1 || c.value === 2 || c.value === 5);
-    }, []);
+        const cents = series?.coins ?? [100, 200, 500];
+        return currency.filter(c => cents.includes(Math.round(c.value * 100)));
+    }, [series]);
 
     // Les montants viennent du stock partagé : toute la classe compose les mêmes.
     useEffect(() => {
-        const loadSums = async () => {
-            const sommes = await getPooledContent<SommeAComposer>('composition-somme', NUM_QUESTIONS, {
-                studentId: student?.id ?? null,
-            });
-            setTargetSums(sommes.map((s) => s.target));
-        };
-        loadSums();
-    }, [student?.id]);
+        void loadSums();
+    }, [student?.id, series]);
+
+    async function loadSums() {
+        if (series) {
+            setTargetSums(series.targets.map(cents => cents / 100));
+            return;
+        }
+        const sommes = await getPooledContent<SommeAComposer>('composition-somme', total, {
+            studentId: student?.id ?? null,
+        });
+        setTargetSums(sommes.map((s) => s.target));
+    }
 
     const currentTargetSum = targetSums[currentQuestionIndex] || 0;
 
@@ -127,7 +138,7 @@ export function SumCompositionExercise() {
     const handleNextQuestion = () => {
         setShowConfetti(false);
         secondChance.reset();
-        if (currentQuestionIndex < NUM_QUESTIONS - 1) {
+        if (currentQuestionIndex < total - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
             setSelectedCoins([]);
             setFeedback(null);
@@ -137,10 +148,7 @@ export function SumCompositionExercise() {
     };
 
     const restartExercise = async () => {
-        const sommes = await getPooledContent<SommeAComposer>('composition-somme', NUM_QUESTIONS, {
-            studentId: student?.id ?? null,
-        });
-        setTargetSums(sommes.map((s) => s.target));
+        await loadSums();
         setCurrentQuestionIndex(0);
         setCorrectAnswers(0);
         setIsFinished(false);
@@ -155,7 +163,7 @@ export function SumCompositionExercise() {
         const saveResult = async () => {
             if (isFinished && student && !hasBeenSaved) {
                 setHasBeenSaved(true);
-                const score = (correctAnswers / NUM_QUESTIONS) * 100;
+                const score = (correctAnswers / total) * 100;
                 if (isHomework && homeworkDate) {
                     await saveHomeworkResult({
             details: sessionDetails,
@@ -192,7 +200,7 @@ export function SumCompositionExercise() {
             <ExerciseFinished
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={correctAnswers}
-                total={NUM_QUESTIONS}
+                total={total}
                 canRestart={!isHomework}
                 onRestart={restartExercise}
                 returnHref={isHomework ? '/devoirs' : '/en-classe'}
@@ -216,7 +224,7 @@ export function SumCompositionExercise() {
                 </CardDescription>
                 <ExerciseProgress
                     current={currentQuestionIndex}
-                    total={NUM_QUESTIONS}
+                    total={total}
                     results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')}
                     className="mt-4"
                 />
@@ -226,7 +234,7 @@ export function SumCompositionExercise() {
                 {/* Target Sum Display */}
                 <div className="flex flex-col items-center gap-4 bg-primary/10 p-6 rounded-xl border-2 border-primary/20">
                     <div className="text-sm uppercase font-bold text-muted-foreground tracking-wider">Somme à composer</div>
-                    <div className="text-6xl font-bold text-primary font-mono">
+                    <div className="text-4xl sm:text-6xl font-bold text-primary font-mono">
                         {formatCurrency(currentTargetSum)}
                     </div>
                 </div>
@@ -250,6 +258,7 @@ export function SumCompositionExercise() {
                             {selectedCoins.map((coin, idx) => (
                                 <button
                                     key={`${coin.name}-${idx}`}
+                                    aria-label={'Retirer ' + formatCurrency(coin.value)}
                                     onClick={() => handleRemoveCoin(idx)}
                                     className="relative w-16 h-16 transition-transform hover:scale-110 active:scale-95"
                                     disabled={!!feedback}
@@ -285,10 +294,11 @@ export function SumCompositionExercise() {
                     {/* Available Currency */}
                     <div className="flex flex-col gap-4">
                         <h3 className="font-bold text-slate-700 text-center">Pièces et billets disponibles</h3>
-                        <div className="grid grid-cols-3 gap-4 justify-items-center">
+                        <div className="flex flex-wrap justify-center gap-4">
                             {availableCurrency.map((coin) => (
                                 <button
                                     key={coin.name}
+                                    aria-label={'Ajouter ' + formatCurrency(coin.value)}
                                     onClick={() => handleAddCoin(coin)}
                                     disabled={!!feedback}
                                     className="relative w-20 h-20 transition-transform hover:scale-110 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"

@@ -21,11 +21,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UserContext } from '@/context/user-context';
+import { endPeriodSession } from '@/services/p3';
 import { loginStudent } from '@/services/students';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { PageBanner, PillButton, PillLink } from '@/components/layout/page-banner';
 import { PageShell } from '@/components/layout/section';
+import { usePeriod } from '@/context/period-context';
 import { PageLoading } from '@/components/layout/states';
 import { cn } from '@/lib/utils';
 
@@ -66,14 +68,16 @@ const DESTINATIONS = [
 ];
 
 export default function ModeSelectionPage() {
+  const period = usePeriod();
   const { student, setStudent, isLoading } = useContext(UserContext);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const { toast } = useToast();
 
-  const handleLogout = () => {
-    setStudent(null);
+  const handleLogout = async () => {
+    try { await endPeriodSession(); }
+    finally { setStudent(null); }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -199,7 +203,7 @@ export default function ModeSelectionPage() {
       />
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {DESTINATIONS.map((destination) => (
+        {DESTINATIONS.filter(item => period === null || item.href !== '/story-box').map((destination) => (
           <Link
             key={destination.href}
             href={destination.href}
@@ -219,7 +223,7 @@ export default function ModeSelectionPage() {
             </span>
             <span className="min-w-0">
               <span className="block font-headline text-2xl leading-tight sm:text-3xl">{destination.title}</span>
-              <span className="mt-1 block text-sm text-muted-foreground sm:text-base">{destination.description}</span>
+              <span className="mt-1 block text-sm text-muted-foreground sm:text-base">{period && destination.href === '/en-classe' ? 'Mes activités de la période.' : destination.description}</span>
             </span>
             <ArrowRight className="ml-auto hidden h-6 w-6 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 sm:block" />
           </Link>

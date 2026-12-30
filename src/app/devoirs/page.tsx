@@ -3,6 +3,7 @@
 
 import { useState, useEffect, useContext } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Home, ArrowRight, BookMarked, BrainCircuit, CheckCircle, Info, PartyPopper, Sparkles } from 'lucide-react';
@@ -13,6 +14,8 @@ import { NotConnected, PageLoading } from '@/components/layout/states';
 import { cn } from '@/lib/utils';
 import { getSkillBySlug } from '@/lib/skills';
 import { UserContext } from '@/context/user-context';
+import { usePeriod } from '@/context/period-context';
+import { p3Homework } from '@/lib/p3-selection';
 import { getHomeworkForStudent, getHomeworkResultsForUser, type Assignment, type HomeworkResult } from '@/services/homework';
 import { getSemaine, libelleSession, parseSessionId } from '@/services/dictees';
 import { format } from 'date-fns';
@@ -169,6 +172,7 @@ function HomeworkCard({ date, assignment, completedHomework, readOnly=false }: {
 }
 
 export default function DevoirsPage() {
+  const period = usePeriod();
   const { student, isLoading: isUserLoading } = useContext(UserContext);
   const [allHomework, setAllHomework] = useState<DatedAssignment[]>([]);
   const [currentTime,setCurrentTime]=useState(()=>new Date());
@@ -182,8 +186,15 @@ export default function DevoirsPage() {
   const [pupilsError,setPupilsError]=useState(false);
   const viewer=student?homeworkViewer(student,previewStudentId):{canPreview:false,studentId:'',readOnly:false};
   const viewedStudent=viewer.readOnly?pupils.find(p=>p.id===viewer.studentId):student;
+  const targetKey = JSON.stringify([viewedStudent?.id, viewedStudent?.groupId]);
+  const [loadedKey, setLoadedKey] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const today=parisDate(currentTime);
-  const resolvedHomework = allHomework.map(item => {
+  // Ne jamais afficher les tâches du compte précédent sous un autre prénom.
+  const currentHomework = loadedKey === targetKey ? allHomework : [];
+  const visibleHomework = period ? p3Homework(currentHomework, period) : currentHomework;
+  const resolvedHomework = visibleHomework.map(item => {
     const plan = item.assignment.plan;
     if (!plan || feedbackError) return item;
     const saved = feedback.find(f => f.userId === viewer.studentId && f.date === item.date && f.subject === 'spelling');
@@ -217,6 +228,7 @@ export default function DevoirsPage() {
     async function fetchHomework() {
       if (viewedStudent?.id) {
         setIsLoadingHomework(true);
+        setLoadError(false);
         const [allAssignments, completedResults] = await Promise.all([
             getHomeworkForStudent(viewedStudent.id, viewedStudent.groupId),
             getHomeworkResultsForUser(viewedStudent.id),
@@ -227,21 +239,38 @@ export default function DevoirsPage() {
         catch { if(cancelled)return;setFeedback([]);setFeedbackError(true); }
 
         setAllHomework(allAssignments);
+        setLoadedKey(targetKey);
         setIsLoadingHomework(false);
       } else if (!isUserLoading) {
         setIsLoadingHomework(false);
       }
     }
-    fetchHomework();
+    fetchHomework().catch(() => {
+      if (cancelled) return;
+      setAllHomework([]);
+      setLoadedKey(targetKey);
+      setLoadError(true);
+      setIsLoadingHomework(false);
+    });
     return()=>{cancelled=true;};
-  }, [viewedStudent?.id,viewedStudent?.groupId,viewer.readOnly,isUserLoading]);
+  }, [viewedStudent?.id,viewedStudent?.groupId,viewer.readOnly,isUserLoading,targetKey,attempt]);
 
-  if (isUserLoading || isLoadingHomework) {
+  if (period === undefined || isUserLoading || isLoadingHomework || (viewedStudent && loadedKey !== targetKey)) {
     return <PageLoading>Je cherche tes devoirs…</PageLoading>;
   }
 
   if (!student) {
     return <NotConnected>Connecte-toi pour voir tes devoirs.</NotConnected>;
+  }
+
+  if (loadError) {
+    return <PageShell><Alert role="alert">
+      <AlertTitle>Impossible de charger tes devoirs</AlertTitle>
+      <AlertDescription className="flex flex-wrap gap-3">
+        <Button onClick={() => setAttempt(n => n + 1)}>Réessayer</Button>
+        <Button variant="outline" asChild><Link href="/">Accueil</Link></Button>
+      </AlertDescription>
+    </Alert></PageShell>;
   }
 
   return (

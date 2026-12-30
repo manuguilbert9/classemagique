@@ -4,6 +4,8 @@
 import { useState, useEffect, useMemo, useContext, useRef } from 'react';
 import type { SkillLevel } from '@/lib/skills';
 import { useSearchParams } from 'next/navigation';
+import { usePeriod } from '@/context/period-context';
+import { periodSums } from '@/lib/p3-practice';
 import { getExerciseQuestions } from '@/services/exercise-pool';
 import type { Question } from '@/lib/questions';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,10 +28,16 @@ import {
   type FeedbackStatus,
 } from '@/components/exercise/exercise-kit';
 
-const NUM_QUESTIONS = 10;
 
 export function MentalCalculationExercise() {
   const { student } = useContext(UserContext);
+  const preset = usePeriod()?.sums;
+  const getQuestions = (level: SkillLevel) => preset
+    ? periodSums(preset, level)
+    : getExerciseQuestions('mental-calculation', 10, {
+        settings: { numberLevel: { level } },
+        studentId: student?.id ?? null,
+      });
   const searchParams = useSearchParams();
   const isHomework = searchParams.get('from') === 'devoirs';
   const homeworkDate = searchParams.get('date');
@@ -37,6 +45,7 @@ export function MentalCalculationExercise() {
   const [level, setLevel] = useState<SkillLevel | null>(null);
   
   const [questions, setQuestions] = useState<Question[]>([]);
+  const total = questions.length;
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -64,14 +73,11 @@ export function MentalCalculationExercise() {
     if (!level) return;
     const loadQuestions = async () => {
       setIsLoading(true);
-      setQuestions(await getExerciseQuestions('mental-calculation', NUM_QUESTIONS, {
-        settings: { numberLevel: { level } },
-        studentId: student?.id ?? null,
-      }));
+      setQuestions(await getQuestions(level));
       setIsLoading(false);
     };
     loadQuestions();
-  }, [level, student?.id]);
+  }, [level, student?.id, preset]);
 
   const currentQuestion = useMemo(() => {
     if (questions.length > 0) {
@@ -83,7 +89,7 @@ export function MentalCalculationExercise() {
   const handleNextQuestion = () => {
     secondChance.reset();
     setShowConfetti(false);
-    if (currentQuestionIndex < NUM_QUESTIONS - 1) {
+    if (currentQuestionIndex < total - 1) {
       setCurrentQuestionIndex(prev => prev + 1);
       setUserInput('');
       setFeedback(null);
@@ -94,7 +100,7 @@ export function MentalCalculationExercise() {
   };
 
   const checkAnswer = () => {
-    if (!currentQuestion || feedback || !currentQuestion.answer) return;
+    if (!currentQuestion || feedback || !currentQuestion.answer || (preset && !userInput.trim())) return;
     
     const userAnswer = userInput.replace(',', '.').trim();
     const isCorrect = /^[+-]?\d+(?:\.\d+)?$/.test(userAnswer) && Number(userAnswer) === Number(currentQuestion.answer);
@@ -141,11 +147,11 @@ export function MentalCalculationExercise() {
       const saveFinalScore = async () => {
            if (isFinished && student && !hasBeenSaved && level) {
               setHasBeenSaved(true);
-              const score = (correctAnswers / NUM_QUESTIONS) * 100;
+              const score = (correctAnswers / total) * 100;
               if (isHomework && homeworkDate) {
                   await saveHomeworkResult({
             details: sessionDetails,
-            numberLevelSettings: { level: level },
+            ...(preset ? {} : { numberLevelSettings: { level } }),
                       userId: student.id,
                       date: homeworkDate,
                       skillSlug: 'mental-calculation',
@@ -157,7 +163,7 @@ export function MentalCalculationExercise() {
                       skill: 'mental-calculation',
                       score: score,
                       details: sessionDetails,
-                      numberLevelSettings: { level: level }
+                      ...(preset ? {} : { numberLevelSettings: { level } })
                   });
               }
           }
@@ -175,10 +181,7 @@ export function MentalCalculationExercise() {
     setSessionDetails([]);
     if (level) {
       setIsLoading(true);
-      setQuestions(await getExerciseQuestions('mental-calculation', NUM_QUESTIONS, {
-        settings: { numberLevel: { level } },
-        studentId: student?.id ?? null,
-      }));
+      setQuestions(await getQuestions(level));
       setIsLoading(false);
     }
   };
@@ -192,7 +195,7 @@ export function MentalCalculationExercise() {
       <ExerciseFinished
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={correctAnswers}
-        total={NUM_QUESTIONS}
+        total={total}
         canRestart={!isHomework}
         onRestart={restartExercise}
         returnHref={isHomework ? '/devoirs' : '/en-classe'}
@@ -202,10 +205,10 @@ export function MentalCalculationExercise() {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
+    <div className={cn("w-full mx-auto", preset === 'bande' ? "max-w-4xl" : "max-w-2xl")}>
        <ExerciseProgress
          current={currentQuestionIndex}
-         total={NUM_QUESTIONS}
+         total={total}
          results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')}
          className="mb-4"
        />
@@ -214,9 +217,9 @@ export function MentalCalculationExercise() {
                 <Confetti active={showConfetti} config={{angle: 90, spread: 360, startVelocity: 40, elementCount: 100, dragFriction: 0.12, duration: 2000, stagger: 3, width: "10px", height: "10px"}} />
             </div>
 
-            <CardHeader>
+            {!preset && <CardHeader>
                 <CardTitle className="font-headline text-2xl">Question {currentQuestionIndex + 1}</CardTitle>
-            </CardHeader>
+            </CardHeader>}
             <CardContent className="min-h-[250px] flex flex-col items-center justify-center gap-8 p-6">
                 {currentQuestion.visuals && (
                     <div className="flex items-center justify-center gap-4 my-4 text-4xl">
@@ -232,12 +235,24 @@ export function MentalCalculationExercise() {
                         ))}
                     </div>
                 )}
-                <p className="font-body text-5xl sm:text-6xl font-bold tracking-wider">{currentQuestion.question}</p>
+                <p className={cn("font-body text-5xl sm:text-6xl font-bold", preset === 'rangs' ? "text-3xl" : "tracking-wider")}>{currentQuestion.question}</p>
+                {preset === 'bande' && (
+                  <div className="grid w-full grid-cols-11 gap-y-2 md:grid-cols-[repeat(21,minmax(0,1fr))]" role="group" aria-label="Bande de 0 à 20">
+                    {Array.from({ length: 21 }, (_, i) =>
+                      <button type="button" key={i} disabled={!!feedback} aria-pressed={userInput === String(i)}
+                        onClick={() => setUserInput(String(i))}
+                        className={cn("flex h-12 min-w-0 items-center justify-center border border-foreground text-base sm:text-lg",
+                          i === 10 && "col-start-1 md:col-start-auto",
+                          i === Number(currentQuestion.question.split(' ')[0]) && "font-bold underline decoration-2 underline-offset-4",
+                          userInput === String(i) && "bg-foreground text-background")}>{i}</button>)}
+                  </div>
+                )}
                 <div className="relative w-full max-w-sm">
                     <Input
                         ref={inputRef}
                         type="text"
-                        inputMode="decimal"
+                        inputMode={preset ? 'numeric' : 'decimal'}
+                        aria-label="Ta réponse"
                         value={userInput}
                         onChange={(e) => setUserInput(e.target.value)}
                         onKeyDown={handleKeyDown}
@@ -255,6 +270,7 @@ export function MentalCalculationExercise() {
                 </div>
             </CardContent>
             <CardFooter className="flex min-h-[6rem] flex-col items-center justify-center gap-2 p-4">
+              {preset && !feedback && <Button size="lg" onClick={checkAnswer} disabled={!userInput.trim()}>Valider</Button>}
               <AnswerFeedback status={feedback} hinted={secondChance.showHint} className="w-full max-w-xl" />
                  {/* On ne dévoile la réponse qu'après deux essais infructueux. */}
 {secondChance.showHint && !feedback && (

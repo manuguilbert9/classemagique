@@ -19,7 +19,9 @@ import {
   useSecondChance,
   type FeedbackStatus,
 } from '@/components/exercise/exercise-kit';
-import { currency as currencyData, formatCurrency } from '@/lib/currency';
+import { usePeriod } from '@/context/period-context';
+import { periodChange, priceLabel } from '@/lib/p3-practice';
+import { currency as currencyData, formatCurrency as standardCurrency } from '@/lib/currency';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScoreTube } from '@/components/score-tube';
@@ -50,7 +52,7 @@ const icons = [
   <Sparkles key="sparkles" className="h-8 w-8 text-amber-500" />,
 ];
 
-const NUM_QUESTIONS = 10;
+
 
 interface ExerciseWorkspaceProps {
   skill: Skill;
@@ -59,6 +61,9 @@ interface ExerciseWorkspaceProps {
 
 export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWorkspaceProps) {
   const { student, isLoading: isUserLoading } = useContext(UserContext);
+  const selection = usePeriod();
+  const change = !isTableauMode && skill.slug === 'change-making' && selection?.change;
+  const formatCurrency = change ? priceLabel : standardCurrency;
   const searchParams = useSearchParams();
   const isHomework = searchParams.get('from') === 'devoirs';
   const homeworkDate = searchParams.get('date');
@@ -68,7 +73,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
   // génère, les suivants reçoivent exactement le même contenu.
   const fetchQuestions = useCallback(
     (settings?: AllSettings) =>
-      getExerciseQuestions(skill.slug, NUM_QUESTIONS, { settings, studentId: student?.id ?? null }),
+      getExerciseQuestions(skill.slug, 10, { settings, studentId: student?.id ?? null }),
     [skill.slug, student?.id]
   );
 
@@ -120,6 +125,11 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
 
   useEffect(() => {
     async function loadNonConfigurableQuestions() {
+        if (change) {
+            setQuestions(periodChange(change, currencyData));
+            setIsReadyToStart(true);
+            return;
+        }
         if (!['calculation', 'currency', 'change-making', 'time', 'denombrement', 'lire-les-nombres', 'mental-calculation', 'keyboard-count', 'passe-compose'].includes(skill.slug)) {
             const generatedQuestions = await fetchQuestions();
             setQuestions(generatedQuestions);
@@ -153,7 +163,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
         loadNonConfigurableQuestions();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skill.slug, isUserLoading, student]);
+  }, [skill.slug, isUserLoading, student, change]);
   
   const startCalculationExercise = async (settings: CalcSettings) => {
     setCalculationSettings(settings);
@@ -246,7 +256,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
     setShowConfetti(false);
     secondChance.reset();
     resetInteractiveStates();
-    if (currentQuestionIndex < NUM_QUESTIONS - 1) {
+    if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(prev => prev + 1);
     } else {
       if (isTableauMode) {
@@ -427,7 +437,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
         setHasBeenSaved(true); // Prevent re-saving
         setIsLoadingHistory(true);
         
-        const newScoreValue = (correctAnswers / NUM_QUESTIONS) * 100;
+        const newScoreValue = (correctAnswers / questions.length) * 100;
         
         const scoreData: Omit<Score, 'id' | 'createdAt'> = {
             userId: student.id,
@@ -501,7 +511,12 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
     setNumberLevelSettings(null);
     setPasseComposeSettings(null);
     resetInteractiveStates();
-    
+
+    if (change) {
+      setQuestions(periodChange(change, currencyData));
+      setIsReadyToStart(true);
+      return;
+    }
     if (!['calculation', 'currency', 'change-making', 'time', 'denombrement', 'lire-les-nombres', 'mental-calculation', 'keyboard-count', 'passe-compose'].includes(skill.slug)) {
       const newQuestions = await fetchQuestions();
       setQuestions(newQuestions);
@@ -534,7 +549,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
     ['calculation', 'currency', 'change-making', 'time', 'denombrement', 'lire-les-nombres', 'passe-compose'].includes(skill.slug),
   [skill.slug]);
 
-  if (!isReadyToStart && hasConfigurableSettings) {
+  if (!change && !isReadyToStart && hasConfigurableSettings) {
       if (skill.slug === 'calculation') return <CalculationSettings onStart={startCalculationExercise} />;
       if (skill.slug === 'currency') return <CurrencySettings onStart={startCurrencyExercise} />;
       if (skill.slug === 'passe-compose') return <PasseComposeSettings onStart={startPasseComposeExercise} isLoading={isGenerating} />;
@@ -582,7 +597,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
 
 
   if (isFinished && !isTableauMode) {
-    const score = (correctAnswers / NUM_QUESTIONS) * 100;
+    const score = (correctAnswers / questions.length) * 100;
     return (
       <Card className="w-full shadow-2xl text-center p-4 sm:p-8">
         <CardHeader>
@@ -590,7 +605,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
         </CardHeader>
         <CardContent className="space-y-6">
           <p className="text-2xl">
-            Tu as obtenu <span className="font-bold text-primary">{correctAnswers}</span> bonnes réponses sur <span className="font-bold">{NUM_QUESTIONS}</span>.
+            Tu as obtenu <span className="font-bold text-primary">{correctAnswers}</span> bonnes réponses sur <span className="font-bold">{questions.length}</span>.
           </p>
           
           <ScoreTube score={score} />
@@ -878,7 +893,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
             feedback === 'retry' ? 'bg-red-100 border-red-500' :
             'bg-secondary'
         )}>
-            <p className="text-muted-foreground">Votre somme</p>
+            <p className="text-muted-foreground">{change ? 'Tu rends' : 'Votre somme'}</p>
             <p className="text-4xl font-bold font-numbers">{formatCurrency(composedAmount)}</p>
             <div className="h-16 mt-2 flex flex-wrap gap-1 justify-center items-center overflow-y-auto">
                 {selectedCoins.map((coin, index) => (
@@ -890,7 +905,7 @@ export function ExerciseWorkspace({ skill, isTableauMode = false }: ExerciseWork
         {/* Currency selection */}
         <Card className="w-full p-4">
             <CardContent className="flex flex-wrap items-center justify-center gap-2 p-0">
-                {currencyData.map((item) => (
+                {currencyData.filter(item => !change || exerciseData.items?.some(coin => coin.name === item.name)).map((item) => (
                     <Button 
                         key={item.name} 
                         variant="ghost" 
@@ -1029,7 +1044,7 @@ const renderWrittenToAudioQCM = () => (
 
   return (
     <div className={cn(!isTableauMode && "w-full")}>
-      {!isTableauMode && <Progress value={((currentQuestionIndex + 1) / NUM_QUESTIONS) * 100} className="w-full mb-4" />}
+      {!isTableauMode && <Progress value={((currentQuestionIndex + 1) / questions.length) * 100} className="w-full mb-4" />}
       <Card className={cn(
         "w-full relative overflow-hidden",
         isTableauMode ? "shadow-none border-0 bg-transparent" : "shadow-2xl"

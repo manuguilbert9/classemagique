@@ -2,7 +2,9 @@
 
 'use client';
 
-import { useContext, useEffect, useState, useMemo } from 'react';
+import { usePeriod } from '@/context/period-context';
+import { PeriodActivities } from '@/components/en-classe/period-activities';
+import { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,6 +28,7 @@ const toolSkills = allSkills.filter((skill) => skill.isTool);
 const nonToolSkills = allSkills.filter((skill) => !skill.isTool);
 
 export default function EnClassePage() {
+  const period = usePeriod();
   const { student, isLoading: isUserLoading } = useContext(UserContext);
   const [todaysSkills, setTodaysSkills] = useState<typeof allSkills | null>(null);
   const [tiroirOuvert, setTiroirOuvert] = useState(false);
@@ -35,6 +38,8 @@ export default function EnClassePage() {
   const { totalUnreadCount } = useContext(ChatContext);
 
   useEffect(() => {
+      if (period === undefined) return;
+      let cancelled = false;
       async function determineEnabledSkills() {
         if (!student) {
             if (!isUserLoading) {
@@ -46,7 +51,8 @@ export default function EnClassePage() {
 
         setIsLoading(true);
 
-        const scores = await getScoresForUser(student.id);
+        const scores = await getScoresForUser(student.id).catch(() => []);
+        if (cancelled) return;
         const completedToday = new Set<string>();
         scores.forEach(score => {
             if (isToday(new Date(score.createdAt))) {
@@ -54,6 +60,12 @@ export default function EnClassePage() {
             }
         });
         setSkillsCompletedToday(completedToday);
+
+        // La sélection de période reste indépendante du renouvellement de 17 h.
+        if (period) {
+          setIsLoading(false);
+          return;
+        }
 
         // Renouvellement automatique : si personne n'a touché la mise en avant
         // aujourd'hui et qu'il est 17h passées, on la remplace par les exercices
@@ -86,9 +98,10 @@ export default function EnClassePage() {
       if (!isUserLoading) {
         determineEnabledSkills();
       }
-  }, [student, isUserLoading]);
+      return () => { cancelled = true; };
+  }, [student, isUserLoading, period]);
 
-  if (isLoading || isUserLoading) {
+  if (period === undefined || isLoading || isUserLoading) {
     return (
         <main className="container mx-auto px-4 py-8">
             <Skeleton className="h-32 w-full rounded-[26px] mb-8" />
@@ -128,6 +141,13 @@ export default function EnClassePage() {
           onToggleChat={() => setIsChatOpen(prev => !prev)}
         />
 
+        {period ? (
+          <PeriodActivities
+            selection={period}
+            today={student.misEnAvantSource !== 'auto' && student.misEnAvantUpdatedAt === dateDuJourLocal() ? student.misEnAvant ?? [] : []}
+            completed={skillsCompletedToday}
+          />
+        ) : <>
         {/* Les outils : jamais notés, toujours accessibles, quoi que le professeur ait mis en avant. */}
         <section>
           <div className="mb-2.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-primary">
@@ -192,6 +212,7 @@ export default function EnClassePage() {
             </div>
           )}
         </section>
+        </>}
 
       </div>
     </main>

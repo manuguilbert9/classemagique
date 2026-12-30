@@ -3,6 +3,8 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import type { SkillLevel } from '@/lib/skills';
 import { useSearchParams } from 'next/navigation';
+import { usePeriod } from '@/context/period-context';
+import { periodPlaces } from '@/lib/p3-practice';
 import { getExerciseQuestions } from '@/services/exercise-pool';
 import type { Question } from '@/lib/questions';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +27,6 @@ import {
   type FeedbackStatus,
 } from '@/components/exercise/exercise-kit';
 
-const NUM_QUESTIONS = 10;
 
 interface PlaceValueTableMetadata {
   number: number;
@@ -53,12 +54,20 @@ function getColumnColor(columnName: string): string {
 
 export function PlaceValueTableExercise() {
   const { student } = useContext(UserContext);
+  const preset = usePeriod()?.places;
+  const getQuestions = (level: SkillLevel) => preset
+    ? periodPlaces(preset, level)
+    : getExerciseQuestions('place-value-table', 10, {
+        settings: { numberLevel: { level } },
+        studentId: student?.id ?? null,
+      });
   const searchParams = useSearchParams();
   const isHomework = searchParams.get('from') === 'devoirs';
   const homeworkDate = searchParams.get('date');
 
   const [level, setLevel] = useState<SkillLevel | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const total = questions.length;
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -86,16 +95,13 @@ export function PlaceValueTableExercise() {
     const loadQuestions = async () => {
       if (level) {
         setIsLoading(true);
-        const generatedQuestions = await getExerciseQuestions('place-value-table', NUM_QUESTIONS, {
-          settings: { numberLevel: { level } },
-          studentId: student?.id ?? null,
-        });
+        const generatedQuestions = await getQuestions(level);
         setQuestions(generatedQuestions);
         setIsLoading(false);
       }
     };
     loadQuestions();
-  }, [level]);
+  }, [level, student?.id, preset]);
 
   const currentQuestion = questions[currentQuestionIndex] || null;
   const metadata: PlaceValueTableMetadata | null = currentQuestion?.description
@@ -105,7 +111,7 @@ export function PlaceValueTableExercise() {
   const handleNextQuestion = () => {
     secondChance.reset();
     setShowConfetti(false);
-    if (currentQuestionIndex < NUM_QUESTIONS - 1) {
+    if (currentQuestionIndex < total - 1) {
       setCurrentQuestionIndex(prev => prev + 1);
       setUserInputs({});
       setFeedback(null);
@@ -168,11 +174,11 @@ export function PlaceValueTableExercise() {
     const saveFinalScore = async () => {
       if (isFinished && student && !hasBeenSaved && level) {
         setHasBeenSaved(true);
-        const score = (correctAnswers / NUM_QUESTIONS) * 100;
+        const score = (correctAnswers / total) * 100;
         if (isHomework && homeworkDate) {
           await saveHomeworkResult({
             details: sessionDetails,
-            numberLevelSettings: { level: level },
+            ...(preset ? {} : { numberLevelSettings: { level } }),
             userId: student.id,
             date: homeworkDate,
             skillSlug: 'place-value-table',
@@ -184,7 +190,7 @@ export function PlaceValueTableExercise() {
             skill: 'place-value-table',
             score: score,
             details: sessionDetails,
-            numberLevelSettings: { level: level }
+            ...(preset ? {} : { numberLevelSettings: { level } })
           });
         }
       }
@@ -202,10 +208,7 @@ export function PlaceValueTableExercise() {
     setHasBeenSaved(false);
     setSessionDetails([]);
     setIsLoading(true);
-    const generatedQuestions = await getExerciseQuestions('place-value-table', NUM_QUESTIONS, {
-      settings: { numberLevel: { level } },
-      studentId: student?.id ?? null,
-    });
+    const generatedQuestions = await getQuestions(level);
     setQuestions(generatedQuestions);
     setIsLoading(false);
   };
@@ -223,7 +226,7 @@ export function PlaceValueTableExercise() {
       <ExerciseFinished
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={correctAnswers}
-        total={NUM_QUESTIONS}
+        total={total}
         canRestart={!isHomework}
         onRestart={restartExercise}
         returnHref={isHomework ? '/devoirs' : '/en-classe'}
@@ -236,7 +239,7 @@ export function PlaceValueTableExercise() {
     <div className="w-full max-w-4xl mx-auto">
       <ExerciseProgress
         current={currentQuestionIndex}
-        total={NUM_QUESTIONS}
+        total={total}
         results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')}
         className="mb-4"
       />
@@ -245,9 +248,9 @@ export function PlaceValueTableExercise() {
           <Confetti active={showConfetti} config={{angle: 90, spread: 360, startVelocity: 40, elementCount: 100, dragFriction: 0.12, duration: 2000, stagger: 3, width: "10px", height: "10px"}} />
         </div>
 
-        <CardHeader>
+        {!preset && <CardHeader>
           <CardTitle className="font-headline text-2xl">Question {currentQuestionIndex + 1}</CardTitle>
-        </CardHeader>
+        </CardHeader>}
         <CardContent className="min-h-[350px] flex flex-col items-center justify-center gap-6 p-6">
           <p className="font-body text-xl sm:text-2xl font-semibold">{currentQuestion.question}</p>
 
@@ -257,7 +260,7 @@ export function PlaceValueTableExercise() {
           </div>
 
           {/* Tableau de numération */}
-          <p className="text-sm text-muted-foreground">Laisse vide une colonne avant le premier chiffre. {metadata.columns.length > 4 && 'Fais défiler le tableau vers la droite pour voir toutes les colonnes.'}</p>
+          <p className="text-sm text-muted-foreground">{preset ? 'U = unités · D = dizaines' + (metadata.columns.length >= 3 ? ' · C = centaines' : '') + (metadata.columns.length === 4 ? ' · M = milliers' : '') : <>Laisse vide une colonne avant le premier chiffre. {metadata.columns.length > 4 && 'Fais défiler le tableau vers la droite pour voir toutes les colonnes.'}</>}</p>
           <div className="w-full min-w-0 overflow-x-auto pb-3" role="region" aria-label="Tableau de numération, défilement horizontal" tabIndex={0}>
             <table className="mx-auto border-collapse border-2 border-gray-400">
               <thead>
@@ -297,6 +300,7 @@ export function PlaceValueTableExercise() {
                         }}
                         className={cn(
                           "h-12 w-12 text-2xl text-center font-numbers p-0",
+                          preset && getColumnColor(col),
                           (feedback === 'correct' || feedback === 'corrected') && 'border-green-500 ring-green-500',
                           feedback === 'retry' && userInputs[col] !== metadata.decomposition[col] && 'border-red-500 ring-red-500 animate-shake'
                         )}

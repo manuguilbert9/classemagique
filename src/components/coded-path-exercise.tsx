@@ -7,7 +7,9 @@ import { useSearchParams } from 'next/navigation';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Bot, KeyRound, RefreshCw, Play, Trash2, Undo2, ThumbsUp, X, Loader2 } from 'lucide-react';
+import { usePeriod } from '@/context/period-context';
+import { periodPaths } from '@/lib/p3-practice';
+import { Circle, Flag, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Bot, KeyRound, RefreshCw, Play, Trash2, Undo2, ThumbsUp, X, Loader2 } from 'lucide-react';
 import Confetti from 'react-dom-confetti';
 import { Progress } from './ui/progress';
 import { ScoreTube } from './score-tube';
@@ -29,15 +31,17 @@ import {
 } from '@/components/exercise/exercise-kit';
 
 
-const LEVEL_COUNT = 5;
+
 
 export function CodedPathExercise() {
     const { student } = useContext(UserContext);
+    const preset = usePeriod()?.path;
+    const periodLevel = preset === 'un' || preset === 'progressif' ? 'A' : 'B';
     const searchParams = useSearchParams();
     const isHomework = searchParams.get('from') === 'devoirs';
     const homeworkDate = searchParams.get('date');
 
-    const [level, setLevel] = useState<SkillLevel | null>(null);
+    const [level, setLevel] = useState<SkillLevel | null>(preset ? periodLevel : null);
     const [currentLevelData, setCurrentLevelData] = useState<LevelData | null>(null);
 
     const [path, setPath] = useState<Move[]>([]);
@@ -59,26 +63,32 @@ export function CodedPathExercise() {
     const style = categoryStyles['Espace et géométrie'];
 
     useEffect(() => {
-        if(student?.levels?.['coded-path']) {
+        if (preset) {
+            setLevel(periodLevel);
+        } else if (student?.levels?.['coded-path']) {
             setLevel(student.levels['coded-path']);
         } else {
             setLevel('A');
         }
-    }, [student]);
+    }, [student, preset, periodLevel]);
     
     // Les labyrinthes de la séance viennent du stock partagé.
     const [levels, setLevels] = useState<LevelData[]>([]);
 
     useEffect(() => {
         if (!level) return;
+        if (preset) {
+            setLevels(periodPaths(preset));
+            return;
+        }
         const loadLevels = async () => {
-            setLevels(await getPooledContent<LevelData>('coded-path', LEVEL_COUNT, {
+            setLevels(await getPooledContent<LevelData>('coded-path', 5, {
                 settings: { level },
                 studentId: student?.id ?? null,
             }));
         };
         loadLevels();
-    }, [level, student?.id]);
+    }, [level, student?.id, preset]);
 
     useEffect(() => {
         const newLevelData = levels[currentLevelIndex];
@@ -90,7 +100,7 @@ export function CodedPathExercise() {
 
     const handleNextLevel = () => {
         setShowConfetti(false);
-        if (currentLevelIndex < LEVEL_COUNT - 1) {
+        if (currentLevelIndex < levels.length - 1) {
             setCurrentLevelIndex(prev => prev + 1);
             setPath([]);
             setFeedback(null);
@@ -228,12 +238,17 @@ export function CodedPathExercise() {
         }, 2000);
     }
 
+    const pathLimit = preset && currentLevelData
+        ? Math.abs(currentLevelData.playerStart.x - currentLevelData.keyPos.x)
+            + Math.abs(currentLevelData.playerStart.y - currentLevelData.keyPos.y)
+        : Infinity;
+    const full = level !== 'A' && path.length >= pathLimit;
     const addMove = (move: Move) => {
         if (level === 'A') {
             handleRealtimeMove(move);
         } else {
             if (isSimulating || feedback) return;
-            setPath(prev => [...prev, move]);
+            setPath(prev => prev.length < pathLimit ? [...prev, move] : prev);
         }
     }
     const removeLastMove = () => {
@@ -254,9 +269,9 @@ export function CodedPathExercise() {
                 if (isHomework && homeworkDate) {
                     await saveHomeworkResult({
             details: sessionDetails,
-            numberLevelSettings: { level }, userId: student.id, date: homeworkDate, skillSlug: 'coded-path', score: finalScore });
+            ...(preset ? {} : { numberLevelSettings: { level } }), userId: student.id, date: homeworkDate, skillSlug: 'coded-path', score: finalScore });
                 } else {
-                    await addScore({ userId: student.id, skill: 'coded-path', score: finalScore, details: sessionDetails, numberLevelSettings: { level } });
+                    await addScore({ userId: student.id, skill: 'coded-path', score: finalScore, details: sessionDetails, ...(preset ? {} : { numberLevelSettings: { level } }) });
                 }
             }
         };
@@ -265,6 +280,9 @@ export function CodedPathExercise() {
 
     const restartExercise = () => {
         setCurrentLevelIndex(0);
+        setFeedback(null);
+        setPath([]);
+        secondChance.reset();
         setIsFinished(false);
         setSessionScores([]);
         setHasBeenSaved(false);
@@ -303,7 +321,7 @@ export function CodedPathExercise() {
             <ExerciseFinished
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={sessionScores.filter(s => s > 0).length}
-                total={LEVEL_COUNT}
+                total={levels.length}
                 canRestart={!isHomework}
                 onRestart={restartExercise}
                 returnHref={isHomework ? '/devoirs' : '/en-classe'}
@@ -327,10 +345,10 @@ export function CodedPathExercise() {
             </div>
             <CardHeader>
                 <CardTitle className="text-center font-headline text-3xl">Parcours Codé</CardTitle>
-                <CardDescription className="text-center">Guidez le robot jusqu'à la clé.</CardDescription>
+                <CardDescription className="text-center">{preset ? 'Conduis le pion au drapeau.' : "Guidez le robot jusqu'à la clé."}</CardDescription>
                 <ExerciseProgress
                     current={currentLevelIndex}
-                    total={LEVEL_COUNT}
+                    total={levels.length}
                     results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')}
                     className="mt-4"
                 />
@@ -350,10 +368,14 @@ export function CodedPathExercise() {
                                       isKey && 'bg-yellow-200/50',
                                       tile === 'trap' && !isBroken && 'border-dashed border-slate-400/50'
                                     )}>
-                                        {isPlayerHere && <Bot className={cn(iconSize, "text-blue-600 z-10")}/>}
+                                        {isPlayerHere && (preset
+                                          ? <Circle role="img" aria-label="Pion" className={cn(iconSize, "fill-blue-800 text-blue-950 z-10")} />
+                                          : <Bot className={cn(iconSize, "text-blue-600 z-10")}/>)}
                                         {tile === 'wall' && <div className="w-full h-full bg-slate-600"/>}
                                         {isBroken && <div className="w-full h-full bg-black"/>}
-                                        {isKey && !isPlayerHere && <KeyRound className={cn(iconSize, "text-yellow-500")}/>}
+                                        {isKey && !isPlayerHere && (preset
+                                          ? <Flag role="img" aria-label="Drapeau" className={cn(iconSize, "fill-red-700 text-black")} />
+                                          : <KeyRound className={cn(iconSize, "text-yellow-500")}/>)}
                                     </div>
                                 )
                            })
@@ -364,7 +386,7 @@ export function CodedPathExercise() {
                 <div className="space-y-4">
                     {level !== 'A' && (
                         <div className="p-4 rounded-lg bg-muted min-h-[6rem]">
-                            <p className="text-sm text-muted-foreground mb-2">Chemin programmé :</p>
+                            <p className="text-sm text-muted-foreground mb-2">{preset ? 'Flèches choisies · ' + path.length + ' / ' + pathLimit : 'Chemin programmé :'}</p>
                             <div className="flex flex-wrap gap-1">
                                 {path.map((move, i) => {
                                     if (move === 'up') return <ArrowUp key={i} className="h-8 w-8 text-secondary-foreground"/>
@@ -379,11 +401,11 @@ export function CodedPathExercise() {
                     
                     <div className="grid grid-cols-3 gap-2">
                         <div></div>
-                        <Button variant="outline" size="lg" className="h-16" onClick={() => addMove('up')}><ArrowUp className="h-8 w-8"/></Button>
+                        <Button variant="outline" size="lg" className="h-16" aria-label="Haut" disabled={full || isSimulating || !!feedback} onClick={() => addMove('up')}><ArrowUp className="h-8 w-8"/></Button>
                         <div></div>
-                        <Button variant="outline" size="lg" className="h-16" onClick={() => addMove('left')}><ArrowLeft className="h-8 w-8"/></Button>
-                        <Button variant="outline" size="lg" className="h-16" onClick={() => addMove('down')}><ArrowDown className="h-8 w-8"/></Button>
-                        <Button variant="outline" size="lg" className="h-16" onClick={() => addMove('right')}><ArrowRight className="h-8 w-8"/></Button>
+                        <Button variant="outline" size="lg" className="h-16" aria-label="Gauche" disabled={full || isSimulating || !!feedback} onClick={() => addMove('left')}><ArrowLeft className="h-8 w-8"/></Button>
+                        <Button variant="outline" size="lg" className="h-16" aria-label="Bas" disabled={full || isSimulating || !!feedback} onClick={() => addMove('down')}><ArrowDown className="h-8 w-8"/></Button>
+                        <Button variant="outline" size="lg" className="h-16" aria-label="Droite" disabled={full || isSimulating || !!feedback} onClick={() => addMove('right')}><ArrowRight className="h-8 w-8"/></Button>
                     </div>
 
                      {level !== 'A' && (
@@ -396,13 +418,13 @@ export function CodedPathExercise() {
             </CardContent>
             <CardFooter className="flex-col gap-4 pt-6">
                 {level !== 'A' && (
-                    <Button size="lg" className="w-full max-w-md" onClick={checkPathForLevelB_or_C} disabled={isSimulating || feedback !== null}>
-                        <Play className="mr-2"/> Lancer le robot !
+                    <Button size="lg" className="w-full max-w-md" onClick={checkPathForLevelB_or_C} disabled={isSimulating || feedback !== null || !path.length}>
+                        <Play className="mr-2"/> {preset ? 'Faire avancer le pion' : 'Lancer le robot !'}
                     </Button>
                 )}
                 <AnswerFeedback status={feedback} hinted={secondChance.showHint} className="w-full max-w-md">
                     {feedback === 'retry'
-                        ? 'Le robot ne trouve pas la clé. Regarde où il s’est arrêté et corrige ton programme.'
+                        ? (preset ? 'Vérifie tes flèches. Tu peux en enlever une puis réessayer.' : 'Le robot ne trouve pas la clé. Regarde où il s’est arrêté et corrige ton programme.')
                         : undefined}
                 </AnswerFeedback>
             </CardFooter>

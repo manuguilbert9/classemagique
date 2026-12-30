@@ -9,6 +9,7 @@ import { getProgressiveExercise } from '@/lib/progressive-exercises';
 interface ExerciseCardProps {
     skill: Skill;
     done?: boolean;
+    hideLevel?: boolean;
     /** hero : grande card "Aujourd'hui", avec description. compact : petite card de l'explorateur, icône + titre seulement. */
     variant?: 'hero' | 'compact';
 }
@@ -18,7 +19,7 @@ interface ExerciseCardProps {
  * pastille colorée, carte claire avec un liseré de couleur (matière) en haut. Une fois
  * l'exercice fait aujourd'hui, la pastille se remplit et une coche apparaît.
  */
-export function ExerciseCard({ skill, done = false, variant = 'hero' }: ExerciseCardProps) {
+export function ExerciseCard({ skill, done = false, hideLevel = false, variant = 'hero' }: ExerciseCardProps) {
     const accent = categoryAccents[skill.category];
     const isHero = variant === 'hero';
     const progressive = getProgressiveExercise(skill.slug);
@@ -55,9 +56,9 @@ export function ExerciseCard({ skill, done = false, variant = 'hero' }: Exercise
                 {skill.name}
             </h3>
 
-            {progressive && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">Niveau {progressive.level}</span>}
+            {!hideLevel && progressive && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">Niveau {progressive.level}</span>}
 
-            {isHero && skill.progressionLabel && <span className="text-xs text-muted-foreground">{skill.progressionLabel}</span>}
+            {!hideLevel && isHero && skill.progressionLabel && <span className="text-xs text-muted-foreground">{skill.progressionLabel}</span>}
             {isHero && (
                 <p className="text-xs leading-snug text-muted-foreground line-clamp-2">{skill.description}</p>
             )}

@@ -1,6 +1,7 @@
 
 'use client';
 
+import { PeriodGate } from '@/components/period-gate';
 import { notFound, useParams, useSearchParams } from 'next/navigation';
 import { getSkillBySlug, categoryStyles } from '@/lib/skills';
 import { ExerciseWorkspace } from '@/components/exercise-workspace';
@@ -231,6 +232,7 @@ export default function ExercisePage() {
   const isWideTool = skill.slug === 'writing-notebook';
 
   return (
+    <PeriodGate slug={skillSlug} homeworkDate={from === 'devoirs' ? searchParams.get('date') : undefined}>
     <div className="flex min-h-screen w-full flex-col items-center bg-background p-4 sm:p-6">
       <div className={cn('flex w-full flex-col gap-6', isWideTool ? 'max-w-6xl' : 'max-w-4xl')}>
         <ExerciseBanner skill={skill} returnHref={returnHref} />
@@ -240,5 +242,6 @@ export default function ExercisePage() {
         </main>
       </div>
     </div>
+    </PeriodGate>
   );
 }

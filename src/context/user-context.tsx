@@ -26,11 +26,12 @@ export const UserContext = createContext<UserContextType>({
 });
 
 export const UserProvider = ({ children }: { children: ReactNode }) => {
+  const [sessionId, setSessionId] = useState<string | null | undefined>();
   const [student, setStudentState] = useState<Student | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const storedId = typeof window !== 'undefined' ? sessionStorage.getItem('classemagique_student_id') : null;
+    const storedId = sessionId === undefined ? sessionStorage.getItem('classemagique_student_id') : sessionId;
     if (!storedId) {
         setIsLoading(false);
         return;
@@ -62,11 +63,12 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
              // Only update state if important fields have changed (ignore isOnline/lastSeenAt)
              setStudentState(prev => {
-                if (!prev) return newStudent;
+                if (!prev || prev.id !== newStudent.id) return newStudent;
 
                 // Compare important fields only
                 const hasChanged =
                     prev.name !== newStudent.name ||
+                    prev.groupId !== newStudent.groupId ||
                     prev.photoURL !== newStudent.photoURL ||
                     prev.showPhoto !== newStudent.showPhoto ||
                     prev.nuggets !== newStudent.nuggets ||
@@ -94,7 +96,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
     return () => unsub(); // Cleanup listener on unmount
 
-  }, []);
+  }, [sessionId]);
 
   // Gérer la présence en ligne/hors ligne
   useEffect(() => {
@@ -119,6 +121,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
         console.error("Could not access sessionStorage", error);
     }
+    setSessionId(studentData?.id ?? null);
     setStudentState(studentData);
   };
   

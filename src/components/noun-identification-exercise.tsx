@@ -22,9 +22,11 @@ import {
     type FeedbackStatus,
 } from '@/components/exercise/exercise-kit';
 import { cn } from '@/lib/utils';
+import { periodNouns } from '@/lib/p3-practice';
+import { usePeriod } from '@/context/period-context';
 import { SkillLevel } from '@/lib/skills';
 
-const NUM_QUESTIONS = 10;
+
 
 interface Token {
     id: string;
@@ -35,6 +37,7 @@ interface Token {
 
 export function NounIdentificationExercise() {
     const { student } = useContext(UserContext);
+    const preset = usePeriod()?.noun;
     const searchParams = useSearchParams();
     const isHomework = searchParams.get('from') === 'devoirs';
     const homeworkDate = searchParams.get('date');
@@ -64,12 +67,16 @@ export function NounIdentificationExercise() {
     // Les phrases viennent du stock partagé : à niveau égal, toute la classe
     // travaille sur les mêmes.
     const loadQuestions = useCallback(async () => {
-        const phrases = await getPooledContent<PhraseAReperer>('reperer-nom', NUM_QUESTIONS, {
+        if (preset) {
+            setQuestions(periodNouns(preset));
+            return;
+        }
+        const phrases = await getPooledContent<PhraseAReperer>('reperer-nom', 10, {
             settings: { level },
             studentId: student?.id ?? null,
         });
         setQuestions(phrases.map((p) => p.phrase));
-    }, [level, student?.id]);
+    }, [level, student?.id, preset]);
 
     useEffect(() => {
         loadQuestions();
@@ -249,7 +256,7 @@ export function NounIdentificationExercise() {
     const handleNextQuestion = () => {
         setShowConfetti(false);
         secondChance.reset();
-        if (currentQuestionIndex < NUM_QUESTIONS - 1) {
+        if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
             setFeedback(null);
         } else {
@@ -272,7 +279,7 @@ export function NounIdentificationExercise() {
         const saveResult = async () => {
             if (isFinished && student && !hasBeenSaved) {
                 setHasBeenSaved(true);
-                const score = (correctAnswers / NUM_QUESTIONS) * 100;
+                const score = (correctAnswers / questions.length) * 100;
                 if (isHomework && homeworkDate) {
                     await saveHomeworkResult({
             details: sessionDetails,
@@ -309,7 +316,7 @@ export function NounIdentificationExercise() {
             <ExerciseFinished
         corrected={sessionDetails.filter(detail => detail.status === 'corrected').length}
         correct={correctAnswers}
-                total={NUM_QUESTIONS}
+                total={questions.length}
                 canRestart={!isHomework}
                 onRestart={restartExercise}
                 returnHref={isHomework ? '/devoirs' : '/en-classe'}
@@ -328,7 +335,7 @@ export function NounIdentificationExercise() {
                 <CardDescription className="text-center text-lg">
                     Clique sur tous les <span className="font-bold text-primary">noms</span> dans la phrase.
                 </CardDescription>
-                <ExerciseProgress current={currentQuestionIndex} total={NUM_QUESTIONS} results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')} className="mt-4" />
+                <ExerciseProgress current={currentQuestionIndex} total={questions.length} results={sessionDetails.map(d => d.status as 'correct' | 'corrected' | 'incorrect')} className="mt-4" />
             </CardHeader>
             <CardContent className="min-h-[200px] flex flex-col items-center justify-center gap-8 p-6">
 

@@ -6,3 +6,7 @@ runConfig:
 env:
   - variable: DEEPSEEK_API_KEY
     secret: deepseek-api-key
+  - variable: CLASSE_MAGIQUE_P3
+    secret: classemagique-selection-p3-2027
+    availability:
+      - RUNTIME
