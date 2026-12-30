@@ -31,6 +31,7 @@ function fixture() {
     })},
     '@/lib/p3-selection':load('src/lib/p3-selection.ts',{zod:require('zod')}),
     '@/lib/p3-session':load('src/lib/p3-session.ts',{'node:crypto':require('node:crypto')}),
+    '@/lib/p3-homework':load('src/lib/p3-homework.ts'),
     '@/lib/homework-period':{parisDate:()=>parisDate(new Date(clock.time))},
     'firebase/firestore':{collection:()=>({}),getDocs:async()=>({empty:false,docs:
       ['test-1','test-2','prof','inconnu'].map(id=>({id,data:()=>({name:id,code:'exemple'})}))

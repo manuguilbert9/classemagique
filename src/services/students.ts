@@ -4,7 +4,8 @@
 
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE, SESSION_MAX_AGE, sessionFor } from '@/lib/p3-session';
-import { P3_END, parseP3Config } from '@/lib/p3-selection';
+import { parseP3Config } from '@/lib/p3-selection';
+import { LAST_HOMEWORK_DAY } from '@/lib/p3-homework';
 import { parisDate } from '@/lib/homework-period';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, setDoc, deleteDoc, runTransaction, writeBatch } from "firebase/firestore";
@@ -259,7 +260,7 @@ export async function loginStudent(name: string, code: string): Promise<Student 
             const studentData = doc.data();
             if (studentData.name.toLowerCase() === name.trim().toLowerCase() && studentData.code === code) {
                 const config = parseP3Config(process.env.CLASSE_MAGIQUE_P3);
-                if (config && parisDate() <= P3_END) {
+                if (config && parisDate() <= LAST_HOMEWORK_DAY) {
                     const jar = await cookies();
                     jar.set(SESSION_COOKIE, sessionFor(config.sessionKey, doc.id, Date.now()), {
                         httpOnly: true, secure: process.env.NODE_ENV === 'production',

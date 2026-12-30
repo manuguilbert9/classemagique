@@ -10,3 +10,7 @@ env:
     secret: classemagique-selection-p3-2027
     availability:
       - RUNTIME
+  - variable: CLASSE_MAGIQUE_DEVOIRS_P3
+    secret: classemagique-devoirs-p3-2027
+    availability:
+      - RUNTIME

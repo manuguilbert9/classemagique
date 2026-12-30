@@ -14,6 +14,8 @@ import { NotConnected, PageLoading } from '@/components/layout/states';
 import { cn } from '@/lib/utils';
 import { getSkillBySlug } from '@/lib/skills';
 import { UserContext } from '@/context/user-context';
+import { RemoteDesk, TeacherCheck } from '@/components/p3-homework/remote';
+import { homeworkPeriod, parisClock, LAST_HOMEWORK_DAY } from '@/lib/p3-homework';
 import { usePeriod } from '@/context/period-context';
 import { p3Homework } from '@/lib/p3-selection';
 import { getHomeworkForStudent, getHomeworkResultsForUser, type Assignment, type HomeworkResult } from '@/services/homework';
@@ -191,6 +193,10 @@ export default function DevoirsPage() {
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const today=parisDate(currentTime);
+  const [archives,setArchives]=useState(false);
+  const previewP3=viewer.canPreview && today>='2026-12-30' && today<=LAST_HOMEWORK_DAY;
+  const p3=viewer.canPreview ? previewP3 && !archives : !!period || homeworkPeriod(today);
+  const windowKey=today+(parisClock(currentTime).slice(11,16)>='17:00'?'-soir':'-jour');
   // Ne jamais afficher les tâches du compte précédent sous un autre prénom.
   const currentHomework = loadedKey === targetKey ? allHomework : [];
   const visibleHomework = period ? p3Homework(currentHomework, period) : currentHomework;
@@ -225,6 +231,7 @@ export default function DevoirsPage() {
 
   useEffect(() => {
     let cancelled=false;
+    if (p3 || period===undefined) return;
     async function fetchHomework() {
       if (viewedStudent?.id) {
         setIsLoadingHomework(true);
@@ -253,9 +260,9 @@ export default function DevoirsPage() {
       setIsLoadingHomework(false);
     });
     return()=>{cancelled=true;};
-  }, [viewedStudent?.id,viewedStudent?.groupId,viewer.readOnly,isUserLoading,targetKey,attempt]);
+  }, [viewedStudent?.id,viewedStudent?.groupId,viewer.readOnly,isUserLoading,targetKey,attempt,p3,period]);
 
-  if (period === undefined || isUserLoading || isLoadingHomework || (viewedStudent && loadedKey !== targetKey)) {
+  if (period === undefined || isUserLoading || (!p3 && (isLoadingHomework || (viewedStudent && loadedKey !== targetKey)))) {
     return <PageLoading>Je cherche tes devoirs…</PageLoading>;
   }
 
@@ -263,7 +270,7 @@ export default function DevoirsPage() {
     return <NotConnected>Connecte-toi pour voir tes devoirs.</NotConnected>;
   }
 
-  if (loadError) {
+  if (!p3 && loadError) {
     return <PageShell><Alert role="alert">
       <AlertTitle>Impossible de charger tes devoirs</AlertTitle>
       <AlertDescription className="flex flex-wrap gap-3">
@@ -279,7 +286,7 @@ export default function DevoirsPage() {
         icon={<BookMarked />}
         title="Mes devoirs"
         subtitle={
-          futureHomework.length > 0
+          p3 ? undefined : futureHomework.length > 0
             ? "Voici ce qu'il y a à faire pour la prochaine fois."
             : "Rien à faire pour l'instant — profites-en !"
         }
@@ -294,8 +301,15 @@ export default function DevoirsPage() {
         }
       />
 
-      {viewer.canPreview&&<section className="space-y-3 rounded-xl border-2 border-sky-300 bg-sky-50 p-4 text-slate-900"><label className="block font-semibold">Voir comme un élève<select className="mt-2 block h-12 w-full rounded-lg border bg-white px-3 font-normal" value={previewStudentId} onChange={e=>{setPreviewStudentId(e.target.value);setPreviewDate('');}}><option value="">Mes devoirs — M. Manu</option>{pupils.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{pupilsError&&<p role="alert">La liste des élèves n’a pas pu être chargée. Recharge la page pour réessayer.</p>}{viewer.readOnly&&<><p><strong>Mode consultation : {viewedStudent?.name}.</strong> Tu restes connecté en tant que M. Manu. Les essais, l’écoute et les vérifications ne modifient ni ses devoirs réalisés, ni ses résultats.</p>{futureHomework.length>1&&<label className="block">Date à consulter<select className="mt-1 block h-11 w-full rounded-lg border bg-white px-3" value={previewDate||futureHomework[0].date} onChange={e=>setPreviewDate(e.target.value)}>{futureHomework.map(item=><option key={item.date} value={item.date}>{item.date.split('-').reverse().join('/')}{item.assignment.plan?` · S${item.assignment.plan.week}`:''}</option>)}</select></label>}</>}</section>}
+      {viewer.canPreview&&<section className="space-y-3 rounded-xl border-2 border-sky-300 bg-sky-50 p-4 text-slate-900"><label className="block font-semibold">Voir comme un élève<select className="mt-2 block h-12 w-full rounded-lg border bg-white px-3 font-normal" value={previewStudentId} onChange={e=>{setPreviewStudentId(e.target.value);setPreviewDate('');setArchives(false);}}><option value="">Mes devoirs — M. Manu</option>{pupils.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{pupilsError&&<p role="alert">La liste des élèves n’a pas pu être chargée. Recharge la page pour réessayer.</p>}{viewer.readOnly&&<><p><strong>Mode consultation : {viewedStudent?.name}.</strong> Tu restes connecté en tant que M. Manu. Les essais, l’écoute et les vérifications ne modifient ni ses devoirs réalisés, ni ses résultats.</p>{!p3 && futureHomework.length>1&&<label className="block">Date à consulter<select className="mt-1 block h-11 w-full rounded-lg border bg-white px-3" value={previewDate||futureHomework[0].date} onChange={e=>setPreviewDate(e.target.value)}>{futureHomework.map(item=><option key={item.date} value={item.date}>{item.date.split('-').reverse().join('/')}{item.assignment.plan?` · S${item.assignment.plan.week}`:''}</option>)}</select></label>}</>}</section>}
 
+      {previewP3 && <Button variant="outline" onClick={()=>setArchives(v=>!v)}>
+        {archives?'Revenir aux devoirs de P3':'Consulter les anciens devoirs'}
+      </Button>}
+      {p3 ? (viewer.canPreview && !viewer.readOnly ?
+        <TeacherCheck actor={student.id} today={today} pupils={pupils}
+          select={(id,date)=>{setPreviewDate(date);setPreviewStudentId(id);}}/> :
+        <RemoteDesk key={student.id+'/'+viewer.studentId} actor={student.id} target={viewer.studentId} windowKey={windowKey} initialDate={previewDate}/>) : <>
       <section>
         <SectionLabel icon={<BookMarked />}>{viewer.readOnly?'Devoirs à consulter':'À faire'}</SectionLabel>
         {feedbackError && <p role="alert" className="mb-3 text-sm text-amber-800">Les retours enregistrés ne sont pas disponibles pour le moment. Tu peux quand même ouvrir tes devoirs.</p>}
@@ -325,6 +339,7 @@ export default function DevoirsPage() {
           </Accordion>
         </section>
       )}
+      </>}
     </PageShell>
   );
 }

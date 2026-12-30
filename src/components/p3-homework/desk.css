@@ -1,0 +1,171 @@
+@font-face {
+  font-family: P3Marelle;
+  src: url('/fonts/marelle-baton.woff2') format('woff2');
+  font-weight: normal;
+  font-display: swap;
+}
+
+.p3-desk {
+  --p3-ink:#172e47; --p3-sky:#205780; --p3-line:#bdd0df; --p3-ok:#126559;
+  width:100%; max-width:860px; min-width:0; margin:0 auto;
+  container-type:inline-size; line-height:1.55; color:var(--p3-ink); font-size:1.12rem;
+  font-family:var(--font-andika,Arial),sans-serif;
+}
+.p3-desk, .p3-desk * { box-sizing:border-box }
+.p3-desk :is(p,h2,h3) { margin:0; font-family:inherit; line-height:1.5 }
+.p3-desk h2 { font-size:clamp(1.25rem,5cqi,1.65rem); font-weight:700; scroll-margin-top:1.2rem }
+.p3-desk h3 { font-weight:650; font-size:clamp(1.15rem,4.6cqi,1.4rem); text-wrap:balance }
+.p3-desk :is(button,input,select) {
+  display:inline-flex; border:1.5px solid var(--p3-line); border-radius:14px; align-items:center;
+  justify-content:center; min-height:48px; gap:.45rem; color:inherit; background:#fff;
+  padding:.55rem .95rem; line-height:1.4; max-width:100%; font:inherit; white-space:normal;
+}
+.p3-desk button { cursor:pointer; font-size:1rem; font-weight:600; transition:background .12s,border-color .12s }
+.p3-desk button svg { flex:none }
+.p3-desk button:enabled:hover { background:#f0f7ff; border-color:#245d8c }
+.p3-desk button:disabled { cursor:default; opacity:.62 }
+.p3-desk :is(button,select,input,summary):focus-visible { outline:3px solid #185c88; outline-offset:3px }
+.p3-desk button.p3-primary,.p3-desk button[aria-pressed=true] {
+  background:#e2f5ef; border:2px solid #137466; color:#0d493f; font-weight:700;
+}
+.p3-desk button.p3-primary:hover { background:#c9ebe1; border-color:#10594d }
+.p3-desk .p3-subtle { border-color:transparent; color:#1e567b; text-decoration:underline; text-underline-offset:.2em }
+.p3-desk .p3-panel,.p3-desk .p3-teacher {
+  background:#fff; border:1.5px solid var(--p3-line); border-radius:22px; box-shadow:0 6px 12px #16355108;
+  padding:clamp(.85rem,3.8cqi,2rem); margin-block:1rem; display:grid; gap:1.1rem; grid-template-columns:minmax(0,1fr);
+}
+.p3-desk .p3-heading,.p3-controls,.p3-listen,.p3-choices,.p3-paper,.p3-row,.p3-desk .p3-answer,
+.p3-desk .p3-note,.p3-sets,.p3-tiles,.p3-clocks,.p3-desk .p3-model {
+  display:flex; flex-wrap:wrap; gap:.7rem; align-items:center; justify-content:center;
+}
+.p3-desk .p3-heading { justify-content:space-between; border-bottom:1px solid #dfeaf1; padding-bottom:.8rem }
+.p3-desk .p3-heading b, .p3-repeat { border-radius:99px; padding:.28rem .8rem; background:#edf3f7; font-size:1rem }
+.p3-desk .p3-teacher { background:#f6fafc; font-size:1rem; gap:.7rem }
+.p3-teacher .p3-controls { justify-content:start; margin:.6rem 0 }
+.p3-teacher summary { cursor:pointer; padding:.5rem 0; font-weight:700; color:#174f76 }
+.p3-teacher details p { padding-block:.3rem }
+.p3-desk .p3-date { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem; font-weight:bold }
+.p3-desk .p3-date select { flex:1 1 270px; font-size:1rem }
+.p3-desk .p3-paper { justify-content:start; border-left:5px solid #2b8378; background:#f3faf7; padding:.9rem; border-radius:10px }
+.p3-paper>div { flex:1 1 260px }
+.p3-paper p:first-child { font-weight:700 }
+.p3-menu { display:grid; gap:.85rem; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.p3-desk .p3-menu button {
+  text-align:left; display:grid; justify-content:stretch; grid-template-columns:1fr auto; align-content:start;
+  min-height:165px; gap:.5rem; border-radius:16px; padding:1.1rem; border-top:5px solid #3971a6;
+}
+.p3-desk .p3-menu button[data-part=maths] { border-top-color:#a62939 }
+.p3-desk .p3-menu button[data-part=maths] svg:first-child { color:#a62939 }
+.p3-menu button svg:first-child { grid-column:1; color:#195884 }
+.p3-menu button svg:last-child { grid-column:2; grid-row:1 }
+.p3-menu button>span { grid-column:1/-1; font-weight:400 }
+.p3-menu button strong { grid-column:1/-1; font-size:1.25rem }
+.p3-desk .p3-stage { display:flex; flex-direction:column; align-items:center; text-align:center; gap:1.1rem; min-width:0 }
+.p3-stage>* { max-width:100% }
+.p3-desk .p3-stage button.p3-primary { min-width:min(100%,150px); font-size:1.1rem }
+.p3-desk .p3-reading { font-size:clamp(1.25rem,5cqi,1.65rem); text-align:left; width:min(100%,34em) }
+.p3-desk .p3-reading p { line-height:2; margin:.28rem 0; overflow-wrap:break-word }
+.p3-desk .p3-reading p+p { border-top:1px solid #d9e3ed; padding-top:.35rem }
+.p3-desk .p3-adult { color:#111 }
+.p3-desk .p3-arc { position:relative }
+.p3-desk .p3-arc:after { content:''; position:absolute; inset:auto .045em -.2em; height:.38em; border-bottom:.066em solid #425667; border-radius:50%; pointer-events:none }
+.p3-desk .p3-model {
+  width:100%; min-height:3.3em; font-weight:500; line-height:2.55; gap:clamp(.8rem,6cqi,2.4rem); padding:.25em;
+  flex-wrap:nowrap; border-block:1px solid #ccdce9; white-space:pre;
+}
+.p3-hand { font-family:P3Marelle,cursive; font-weight:400; font-feature-settings:'calt','clig','liga','rlig','dlig';
+  font-size:1.02em; line-height:2.6; display:inline-block; position:relative; white-space:pre }
+.p3-desk .p3-muted { font-weight:400; color:#50647a; font-size:1.1rem; min-height:96px }
+.p3-desk .p3-answer { align-items:end; max-width:100%; row-gap:.9rem }
+.p3-answer label { display:grid; text-align:left; gap:.35rem; font-size:1rem; min-width:0; max-width:100% }
+.p3-desk .p3-input { background:#f7fbff; font-size:1.6rem; width:15ch; max-width:100%; border-color:#607f9c; min-width:0 }
+.p3-desk .p3-number { width:7ch; text-align:center }
+.p3-caps { text-transform:uppercase }
+.p3-desk .p3-tiles { width:100%; font-size:1.6rem; color:#090909 }
+.p3-desk button.p3-tile,.p3-tiles span { background:white; border:2px solid #324d64; font-size:1.5rem; color:#080808; padding:.7rem 1rem; min-width:64px; border-radius:12px }
+.p3-tiles span { border-style:dashed }
+.p3-desk .p3-note { border:1px solid #8cc4b2; background:#f3faf8; border-radius:14px; color:#10483f; padding:.75rem 1rem }
+.p3-desk .p3-note[role=alert] { background:#fff6e2; color:#5f400b; border-color:#c69130 }
+.p3-desk .p3-note p { flex-basis:100% }
+.p3-desk .p3-choices button { min-width:62px; min-height:56px; padding:.65rem 1.2rem; font-size:clamp(1.16rem,4.8cqi,1.5rem); font-weight:bold }
+.p3-desk .p3-choices button[aria-pressed=true] { opacity:1 }
+.p3-example { font-size:clamp(1.32rem,6cqi,2rem); padding:1rem 1.3rem; background:#f4f8fc; border-radius:14px; font-weight:650 }
+.p3-visual { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; place-content:center;
+  border-block:1px solid #dce5eb; min-height:100px; width:100%; padding:1.05rem .2rem; gap:.7rem; font-size:clamp(1.12rem,4.8cqi,1.4rem) }
+.p3-visual .p3-row { gap:.65rem; max-width:100% }
+.p3-visual .p3-token { display:inline-block; padding:.5rem .85rem; border-radius:13px; border:2px solid #7998b4; background:white }
+.p3-visual .p3-blocks { display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap; max-width:100% }
+.p3-blocks>span { display:flex; gap:5px; flex-wrap:wrap; align-items:center; justify-content:center }
+.p3-blocks i,.p3-cards i,.p3-dots i { display:block }
+.p3-blocks .p3-square { width:62px; height:62px; border:1px solid #16743f; background-color:#d6f1dc;
+  background-image:linear-gradient(to right,#468860 1px,transparent 1px),linear-gradient(to bottom,#468860 1px,transparent 1px); background-size:10% 10% }
+.p3-blocks .p3-bar { width:11px; height:91px; border:1px solid #a72533; background:repeating-linear-gradient(#a72533 0 1px,#fde3e8 1px 9px) }
+.p3-blocks .p3-units,.p3-cards { display:grid; gap:5px; grid-template-columns:repeat(5,max-content) }
+.p3-blocks .p3-units i { height:14px; width:14px; border:2px solid #14599c; background:#d8eaff }
+.p3-cards i,.p3-grid20 i { width:clamp(19px,5.4cqi,28px); height:clamp(27px,7cqi,40px); border:2px solid #30567d; border-radius:4px; background:#cee8fd }
+.p3-grid20 { display:grid; grid-template-columns:repeat(10,auto); gap:clamp(2px,1cqi,7px) }
+.p3-grid20 i:not(.filled) { border-style:dashed; background:white }
+.p3-desk .p3-counter { border:2px solid #7d93a7; padding:.55rem; min-height:48px; border-radius:11px }
+.p3-desk .p3-counter[aria-pressed=true] { outline:3px solid #16544b; outline-offset:2px; background:#d8f6ea }
+.p3-desk .p3-counter[aria-pressed=true] .p3-dots i { background:white; border:2px solid #174c73 }
+.p3-desk .p3-dots { display:flex; align-items:center; gap:8px; max-width:100%; flex-wrap:wrap; padding:.25rem; justify-content:center }
+.p3-desk .p3-dots i { width:19px; height:19px; border-radius:50%; background:#195987 }
+.p3-desk .p3-dots.p3-cubes i { border-radius:5px; border:2px solid #1e527b; background:#c2dff4; width:clamp(24px,8cqi,38px); height:clamp(24px,8cqi,38px) }
+.p3-desk .p3-sets { max-width:100% }
+.p3-sets.p3-rows { flex-direction:column; align-items:flex-start }
+.p3-sets.p3-plus .p3-dots { border:1.5px solid #6886a2; border-radius:12px; padding:.8rem }
+.p3-sets.p3-plus:not(.p3-large) .p3-dots { max-width:190px }
+.p3-cover { min-width:65px; padding:.8rem; background:#e2e8ef; border:2px solid #354c6d; border-radius:16px 16px 5px 5px }
+.p3-place { width:100%; max-width:500px }
+.p3-place .p3-row { flex-wrap:nowrap; gap:3px }
+.p3-place .p3-row>span { display:grid; width:25%; padding:.5rem .1rem; gap:.25rem; border:1px solid #a8b7c8; border-top:5px solid; border-radius:5px }
+.p3-place .outlined { outline:2px solid #152f4c; outline-offset:-2px; background:#f1f5f8 }
+.p3-place small { font-size:clamp(.71rem,2.9cqi,1rem); overflow-wrap:anywhere }
+.p3-place b { font-size:clamp(1.25rem,5cqi,1.8rem) }
+.p3-purse { display:grid; gap:.45rem; padding:.55rem .65rem; border:1.5px solid #809aaf; border-radius:16px; max-width:100%; font-size:1.06rem }
+.p3-visual .p3-purse .p3-row { gap:8px }
+.p3-desk .p3-purse .p3-counter { padding:2px; border-width:0; background:#fff }
+.p3-purse.price { border-style:dashed; padding:.85rem; background:#fcf8ed }
+.p3-coin,.p3-bill { display:grid; place-items:center; border-radius:50%; width:50px; height:50px; border:4px double #815c20; background:#fff0bd; color:#462f13; font-size:1rem }
+.p3-bill { width:75px; border-radius:5px; background:#e1f4e3; border-color:#34654d; color:#1a402f }
+.p3-clocks { width:100%; gap:1.2cqi; flex-wrap:nowrap }
+.p3-clock { width:min(41%,194px); min-width:0; height:auto }
+.p3-clock:only-child { width:min(78%,226px) }
+.p3-product { display:grid; font-size:1.5rem; font-weight:bold; font-variant-numeric:tabular-nums }
+.p3-product-line { display:grid; gap:.3rem; grid-template-columns:repeat(4,2.4rem); padding-block:.2rem }
+.p3-product-rule { border-top:2px solid #102f4b }
+.p3-product-line span { min-height:2.3rem }
+.p3-product .p3-box { border:1px dashed #8294a6; border-radius:4px }
+.p3-product .p3-current-line .p3-box { background:#e0f0fb; border:2px solid #1c597f }
+.p3-band { display:flex; gap:1px; flex-wrap:wrap }
+.p3-band span { width:1.5em; border:1px solid #738398; font-size:1.05rem }
+.p3-band .here { outline:2px solid #132a48 }
+@container (max-width:595px) {
+  .p3-menu { grid-template-columns:1fr }
+  .p3-desk .p3-menu button { min-height:88px; grid-template-columns:32px 1fr 24px; align-items:center; gap:.1rem .7rem; border-top:1.5px solid var(--p3-line); border-left:5px solid #3971a6; padding:.8rem .7rem }
+  .p3-desk .p3-menu button[data-part=maths] { border-left-color:#a62939; border-top-color:var(--p3-line) }
+  .p3-menu button strong,.p3-menu button>span { grid-column:2 }
+  .p3-menu button svg:first-child { grid-row:1/3 }
+  .p3-menu button svg:last-child { grid-column:3; grid-row:1/3 }
+  .p3-desk .p3-heading { gap:.6rem }
+  .p3-visual .p3-row { gap:.48rem }
+  .p3-sets.p3-plus { flex-direction:column; gap:.3rem }
+  .p3-sets.p3-bags .p3-dots { gap:5px }
+  .p3-sets.p3-bags .p3-dots i { width:14px; height:14px }
+  .p3-sets.p3-bags { gap:.5rem }
+  .p3-blocks .p3-square { width:50px; height:50px }
+  .p3-blocks .p3-units { gap:3px }
+  .p3-blocks .p3-bar { width:9px; height:81px; background-size:auto 8px }
+  .p3-desk .p3-row:has(.p3-blocks) { flex-direction:column }
+  .p3-desk .p3-visual .p3-token { padding:.35rem .5rem; font-size:1rem }
+}
+@container (max-width:333px) {
+  .p3-desk .p3-heading h2 { font-size:1.12rem }
+  .p3-desk .p3-menu button { grid-template-columns:24px minmax(0,1fr) 21px; gap:.2rem .4rem }
+  .p3-desk .p3-menu button svg { width:22px }
+  .p3-desk .p3-panel { padding:.8rem }
+  .p3-desk .p3-place small { font-size:.72rem }
+  .p3-desk .p3-visual .p3-row { gap:.26rem }
+  .p3-desk .p3-visual .p3-token { font-size:.96rem; padding-inline:.25rem }
+}
+@media (prefers-reduced-motion:reduce) { .p3-desk button { transition:none } }
