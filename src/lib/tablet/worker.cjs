@@ -1,4 +1,5 @@
-'use strict';
+// Ce texte est partagé par la route de production et le navigateur de test.
+module.exports = String.raw`'use strict';
 // Inscription limitée à /tablette. Pictogrammes du corpus, page publique et
 // ressources immuables de sa compilation. Jamais de formulaire, de réponse
 // d'API, de requête RSC, de messagerie, de devoir ou de requête POST en cache.
@@ -32,3 +33,4 @@ self.addEventListener('fetch', event => {
     return fetch(request);
   })());
 });
+`;

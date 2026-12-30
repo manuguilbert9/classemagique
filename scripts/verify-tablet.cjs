@@ -54,7 +54,7 @@ const server = http.createServer(async(req,res) => {
     const html = fs.readFileSync('.next/server/app/tablette.html','utf8');
     return reply(breakUpdate ? html.replace('</head>','<script src="/_next/static/chunks/missing.js"></script></head>') : html, 'text/html; charset=utf-8');
   }
-  if(route==='/tablette-sw.js') return reply(fs.readFileSync('public/tablette-sw.js'),'text/javascript');
+  if(route==='/tablette-sw.js') return reply(require('../src/lib/tablet/worker.cjs'),'text/javascript');
   if(route.startsWith('/_next/static/') && !route.includes('..')){
     const file=path.join('.next',route.slice(7));
     const type={'.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.ttf':'font/ttf','.woff':'font/woff','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp'}[path.extname(file)];
