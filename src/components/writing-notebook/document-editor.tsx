@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, Loader2, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
 import { updateFileContent } from '@/services/writing-fs';
+import { createWritingSave } from '@/lib/writing-save';
 import { WritingToolbar } from './toolbar';
 import { cn } from '@/lib/utils';
 
@@ -20,7 +21,7 @@ interface DocumentEditorProps {
     fileId: string;
     fileName: string;
     initialContent: string;
-    onBack: () => void;
+    onBack: (content: string) => void;
     onRename: (name: string) => void;
 }
 
@@ -30,7 +31,8 @@ export function DocumentEditor({ fileId, fileName, initialContent, onBack, onRen
     const [name, setName] = useState(fileName);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
     const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const latestContent = useRef(initialContent);
+    // Le parent attribue une clé par fichier. Le brouillon reste en mémoire.
+    const [writing] = useState(() => createWritingSave(initialContent, html => updateFileContent(fileId, html)));
 
     const editor = useEditor({
         immediatelyRender: false,
@@ -50,37 +52,34 @@ export function DocumentEditor({ fileId, fileName, initialContent, onBack, onRen
             },
         },
         onUpdate: ({ editor }) => {
-            latestContent.current = editor.getHTML();
+            writing.edit(editor.getHTML());
             setSaveStatus('unsaved');
             if (saveTimer.current) clearTimeout(saveTimer.current);
             saveTimer.current = setTimeout(() => {
+                saveTimer.current = null;
                 void doSave();
             }, 1500);
         },
     });
 
     const doSave = useCallback(async () => {
-        setSaveStatus('saving');
-        const result = await updateFileContent(fileId, latestContent.current);
-        setSaveStatus(result.success ? 'saved' : 'error');
-    }, [fileId]);
+        if (!writing.saved) setSaveStatus('saving');
+        const ok = await writing.flush();
+        setSaveStatus(!ok ? 'error' : writing.saved ? 'saved' : 'unsaved');
+        return ok && writing.saved;
+    }, [writing]);
 
     useEffect(() => {
         return () => {
-            if (saveTimer.current) {
-                clearTimeout(saveTimer.current);
-                void updateFileContent(fileId, latestContent.current);
-            }
+            if (saveTimer.current) clearTimeout(saveTimer.current);
+            void writing.flush();
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fileId]);
+    }, [writing]);
 
     const handleBack = async () => {
         if (saveTimer.current) clearTimeout(saveTimer.current);
-        if (saveStatus === 'unsaved' || saveStatus === 'saving') {
-            await doSave();
-        }
-        onBack();
+        saveTimer.current = null;
+        if (await doSave() && writing.saved) onBack(writing.content);
     };
 
     const handleNameBlur = () => {
@@ -114,6 +113,13 @@ export function DocumentEditor({ fileId, fileName, initialContent, onBack, onRen
                     {saveStatus === 'error' && <><AlertCircle className="h-3.5 w-3.5" /> Erreur d'enregistrement</>}
                 </div>
             </div>
+
+            {saveStatus === 'error' && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 bg-amber-50 p-3 text-amber-950">
+                    <p>Ton texte est encore ici. Garde cette page ouverte et réessaie.</p>
+                    <Button type="button" onClick={() => void doSave()}>Réessayer l’enregistrement</Button>
+                </div>
+            )}
 
             <WritingToolbar editor={editor} />
 

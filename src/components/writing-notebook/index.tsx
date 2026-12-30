@@ -135,7 +135,12 @@ export function WritingNotebook() {
                     fileId={openFile.id}
                     fileName={openFile.name}
                     initialContent={openFile.content}
-                    onBack={() => setOpenFileId(null)}
+                    onBack={(content) => {
+                        // La liste garde la dernière version enregistrée lors d’une
+                        // réouverture immédiate, sans recharger tout le cahier.
+                        setNodes(prev => prev.map(node => node.id === openFile.id ? { ...node, content } : node));
+                        setOpenFileId(null);
+                    }}
                     onRename={(name) => handleRename(openFile, name)}
                 />
             ) : (
