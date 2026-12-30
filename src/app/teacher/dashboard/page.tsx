@@ -26,7 +26,7 @@ import { getAllWritingEntries, WritingEntry } from '@/services/writing';
 import type { FsNode } from '@/services/writing-fs';
 import { getAllHomework, type Homework, getHomeworkResultsForUser, HomeworkResult } from '@/services/homework';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { ThemeSettings } from '@/components/teacher/theme-settings';
 
 
@@ -43,7 +43,6 @@ export default function TeacherDashboardPage() {
   const [allWritingFsNodes, setAllWritingFsNodes] = useState<FsNode[]>([]);
   const [allHomework, setAllHomework] = useState<Homework[]>([]);
   const [allHomeworkResults, setAllHomeworkResults] = useState<HomeworkResult[]>([]);
-  const [archivedSkills, setArchivedSkills] = useState<Record<string, boolean>>({});
 
   const refreshAllData = useCallback(async () => {
     // This function can be used for a hard refresh if needed, but onSnapshot handles real-time updates.
@@ -103,12 +102,6 @@ export default function TeacherDashboardPage() {
           createdAt: (doc.data().createdAt as any)?.toDate().toISOString()
         } as HomeworkResult)));
       }),
-      onSnapshot(doc(db, 'teacher', 'settings'), snapshot => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          setArchivedSkills(data.archivedSkills || {});
-        }
-      }),
     ];
 
     return () => unsubscribers.forEach(unsub => unsub());
@@ -139,6 +132,7 @@ export default function TeacherDashboardPage() {
             actions={
               <>
                 <PillLink href="/" icon={Home}>Accueil</PillLink>
+                <PillLink href="/en-classe" icon={GraduationCap}>Ateliers P3</PillLink>
                 <PillButton icon={LogOut} onClick={handleLogout} className="border-white/40 bg-white/25">
                   Déconnexion
                 </PillButton>
@@ -156,16 +150,33 @@ export default function TeacherDashboardPage() {
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
             </div>
           ) : (
-            <Tabs defaultValue="grille" className="w-full">
-              <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-[20px] p-1.5 sm:grid-cols-6 [&>button]:rounded-[14px] [&>button]:py-2">
-                <TabsTrigger value="grille">Grille de classe</TabsTrigger>
+            <Tabs defaultValue="periode" className="w-full">
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-[20px] p-1.5 sm:grid-cols-7 [&>button]:rounded-[14px] [&>button]:py-2">
+                <TabsTrigger value="periode">Période 3</TabsTrigger>
+                <TabsTrigger value="grille">Ancienne grille</TabsTrigger>
                 <TabsTrigger value="students">Élèves</TabsTrigger>
                 <TabsTrigger value="groups">Groupes</TabsTrigger>
-                <TabsTrigger value="homework">Devoirs</TabsTrigger>
+                <TabsTrigger value="homework">Devoirs passés</TabsTrigger>
                 <TabsTrigger value="results">Résultats</TabsTrigger>
                 <TabsTrigger value="database">Réglages</TabsTrigger>
               </TabsList>
+              <TabsContent value="periode" className="mt-6">
+                <section className="rounded-3xl border bg-card p-7 space-y-4">
+                  <h2 className="font-headline text-3xl">Les sept semaines de P3</h2>
+                  <p>Pour préparer la séance, connecte-toi sur l’accueil avec ton compte de classe enseignant.
+                    Sélectionne un élève puis une semaine dans les entraînements. Tu peux essayer chaque proposition et régler sa visibilité.</p>
+                  <div className="flex flex-wrap gap-3">
+                    <a className="rounded-xl bg-primary px-6 py-3 text-primary-foreground" href="/en-classe">Mes entraînements</a>
+                    <a className="rounded-xl border px-6 py-3" href="/devoirs">Devoirs du lundi et du jeudi</a>
+                    <a className="rounded-xl border px-6 py-3" href="/archives">Archives des exercices</a>
+                  </div>
+                  <p>La grille, les anciens devoirs et les réglages du catalogue restent consultables. Leurs affectations n’ouvrent aucun atelier de P3.</p>
+                </section>
+              </TabsContent>
               <TabsContent value="grille" className="mt-6">
+                <p className="mb-5 rounded-xl border bg-card p-4">
+                  Espace historique. Pour les élèves de P3, utilise <a href="/en-classe" className="underline">les entraînements</a> ou <a href="/devoirs" className="underline">les devoirs de la période</a> avec ton compte enseignant de la classe.
+                </p>
                 <GrilleDeClasse
                   students={students}
                   groups={groups}
@@ -175,12 +186,15 @@ export default function TeacherDashboardPage() {
                 />
               </TabsContent>
               <TabsContent value="students" className="mt-6">
-                <StudentManager students={students} archivedSkills={archivedSkills} />
+                <StudentManager students={students} />
               </TabsContent>
               <TabsContent value="groups" className="mt-6">
                 <GroupManager initialStudents={students} initialGroups={groups} />
               </TabsContent>
               <TabsContent value="homework" className="mt-6">
+                <p className="mb-5 rounded-xl border bg-card p-4">
+                  Espace historique. Pour les élèves de P3, utilise <a href="/en-classe" className="underline">les entraînements</a> ou <a href="/devoirs" className="underline">les devoirs de la période</a> avec ton compte enseignant de la classe.
+                </p>
                 <HomeworkManager
                   students={students}
                   groups={groups}
@@ -199,7 +213,7 @@ export default function TeacherDashboardPage() {
               </TabsContent>
               <TabsContent value="database" className="mt-6 space-y-6">
                 <ThemeSettings />
-                <DatabaseManager onDataRefresh={refreshAllData} archivedSkills={archivedSkills} />
+                <DatabaseManager onDataRefresh={refreshAllData} />
               </TabsContent>
             </Tabs>
           )}

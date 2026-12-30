@@ -1,3 +1,4 @@
+import type { Classroom } from '@/lib/p3-training';
 import type { Student } from '@/services/students';
 import { inP3, canOpen, type P3Selection } from '@/lib/p3-selection';
 import { parisDate } from '@/lib/homework-period';
@@ -16,6 +17,7 @@ export type Snapshot = {
   student: TabletStudent;
   period: P3Selection | null;
   completed: string[];
+  training: 'outside' | 'unknown' | Classroom[];
 };
 
 // Une liste positive. Aucun code, portrait, dossier de suivi, destinataire de message
@@ -36,8 +38,15 @@ export function validSnapshot(s: Snapshot | null, id: string | null, now: number
   return !!s && s.protocol === PROTOCOL && !!id && s.student?.id === id && !!s.student.name
     && Array.isArray(s.student.misEnAvant) && Array.isArray(s.completed)
     && s.received <= now + 300000 && now < s.expires && s.expires <= s.received + 7 * 86400000
-    && (s.period === null || Array.isArray(s.period?.activities))
-    && inP3(parisDate(new Date(now))) === (s.period !== null);
+    && s.day === parisDate(new Date(s.received))
+    && inP3(parisDate(new Date(now))) === (s.period !== null)
+    && (s.period === null ? s.training === 'outside' :
+      s.period?.activities?.length === 0 && (s.training === 'unknown' ||
+        (Array.isArray(s.training) && s.training.length > 0 && s.training.length <= 7 &&
+          s.training.every((w,i) => w?.lesson?.week === i+15 && Array.isArray(w.lesson.activities)
+            && !('goals' in w || 'roster' in w || 'hidden' in w || 'preview' in w)
+            && !w.lesson.activities.some(a => a.reserve)
+            && Date.parse(s.day) >= Date.UTC(2027,0,4+7*i)))));
 }
 
 // Ne jamais étendre la sélection d'une période avec la liste de la précédente.

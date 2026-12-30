@@ -66,7 +66,7 @@ export function p3Slugs(p: P3Selection): string[] {
 
 export type PeriodAccess = P3Selection | null | undefined;
 export function canOpen(access: PeriodAccess, slug: string, homeworkDate?: string | null) {
-  if (access === null) return true; // hors période, ou enseignant
+  if (access === null) return true; // compte enseignant authentifié
   if (!access || !p3Slugs(access).includes(slug)) return false;
   return homeworkDate === undefined ||
     (slug !== 'writing-notebook' && !!homeworkDate && inP3(homeworkDate));

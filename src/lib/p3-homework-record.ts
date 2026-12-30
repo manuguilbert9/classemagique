@@ -36,16 +36,23 @@ type Progress = Record<string,Saved>;
 // inscrire de nom, d'identifiant d'élève, de date ou de réponse en clair.
 // Les clés et la configuration restent exclusivement dans le processus serveur.
 export function recordFor(key: string, id: string) {
+  return privateRecord(key,id,'p3Homework',recordShape);
+}
+
+// Un espace distinct pour les réglages des ateliers. Conserver le format
+// historique des devoirs, y compris les identifiants de document.
+export function privateRecord<T extends Record<string,unknown>>(key:string,id:string,
+  collection:'p3Homework'|'p3Training', shape:z.ZodType<T>) {
   function derive(label:string) {
-    return createHmac('sha256',Buffer.from(key,'hex')).update(JSON.stringify(['p3-v1',label,id])).digest();
+    return createHmac('sha256',Buffer.from(key,'hex')).update(JSON.stringify([collection==='p3Homework'?'p3-v1':'p3-training-v1',label,id])).digest();
   }
   const name = derive('document').toString('hex');
   const secret = derive('encryption');
-  const aad = Buffer.from('p3Homework/'+name);
+  const aad = Buffer.from(collection+'/'+name);
   return {
     name,
-    seal(progress:Progress) {
-      const data = Buffer.from(JSON.stringify(recordShape.parse(progress)));
+    seal(progress:T) {
+      const data = Buffer.from(JSON.stringify(shape.parse(progress)));
       if (data.length > 2048) throw new Error('Données trop longues');
       const plain = Buffer.alloc(2048,32);
       data.copy(plain);
@@ -55,15 +62,15 @@ export function recordFor(key: string, id: string) {
       const content = Buffer.concat([cipher.update(plain),cipher.final()]);
       return {box:Buffer.concat([iv,cipher.getAuthTag(),content]).toString('base64')};
     },
-    read(doc: unknown):Progress {
-      if (doc === undefined) return {};
+    read(doc: unknown):T {
+      if (doc === undefined) return shape.parse({});
       const {box} = z.object({box:z.string().length(2768)}).strict().parse(doc);
       const data = Buffer.from(box,'base64');
       const decipher = createDecipheriv('aes-256-gcm',secret,data.subarray(0,12));
       decipher.setAAD(aad);
       decipher.setAuthTag(data.subarray(12,28));
       const plain = Buffer.concat([decipher.update(data.subarray(28)),decipher.final()]);
-      return recordShape.parse(JSON.parse(plain.toString('utf8')));
+      return shape.parse(JSON.parse(plain.toString('utf8')));
     },
   };
 }

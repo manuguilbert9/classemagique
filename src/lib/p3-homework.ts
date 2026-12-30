@@ -36,9 +36,14 @@ export type Word = {text: string; tiles?: string[]; pool?: string[]; given?: str
 export type Drawing =
   | {kind:'blocks'; value:number; delta:number; signFirst?:boolean}
   | {kind:'sets'; groups:number[]; layout:'bags' | 'rows' | 'plus'}
+  | {kind:'stock'; counts:number[]}
+  | {kind:'deal'; start:number; change:number; action:string; material:'bills'|'blocks'|'cards'; sign:boolean}
+  | {kind:'complement'; total:number; part:number; label:string; seek:string; currency?:boolean}
+  | {kind:'receipt'; prices:number[]; stated?:number; budget?:number; missing?:boolean}
+  | {kind:'orderBill'; count:number; price:number; budget?:number}
   | {kind:'hidden'; visible:number; total:number}
   | {kind:'fill'; value:number; target:number}
-  | {kind:'band'; start:number; add:number; flip:boolean}
+  | {kind:'band'; start:number; add:number; flip:boolean; euros?:boolean}
   | {kind:'place'; value:number; delta?:number; mark?:number; hideNumber?:boolean}
   | {kind:'cards'; value:number; delta:number; signFirst:boolean}
   | {kind:'path'; boxes:string[]}

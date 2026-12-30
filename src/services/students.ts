@@ -5,8 +5,6 @@
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE, SESSION_MAX_AGE, sessionFor } from '@/lib/p3-session';
 import { parseP3Config } from '@/lib/p3-selection';
-import { LAST_HOMEWORK_DAY } from '@/lib/p3-homework';
-import { parisDate } from '@/lib/homework-period';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, setDoc, deleteDoc, runTransaction, writeBatch } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -246,7 +244,7 @@ export async function getStudents(): Promise<Student[]> {
  * @param code The 4-digit code.
  * @returns The student object if login is successful, otherwise null.
  */
-export async function loginStudent(name: string, code: string, tablet = false): Promise<Student | null> {
+export async function loginStudent(name: string, code: string, _tablet = false): Promise<Student | null> {
     try {
         const studentsRef = collection(db, 'students');
         const querySnapshot = await getDocs(studentsRef);
@@ -260,7 +258,8 @@ export async function loginStudent(name: string, code: string, tablet = false): 
             const studentData = doc.data();
             if (studentData.name.toLowerCase() === name.trim().toLowerCase() && studentData.code === code) {
                 const config = parseP3Config(process.env.CLASSE_MAGIQUE_P3);
-                if (config && (tablet || parisDate() <= LAST_HOMEWORK_DAY)) {
+                // Les archives restent réservées à l’enseignant sur les deux supports.
+                if (config) {
                     const jar = await cookies();
                     jar.set(SESSION_COOKIE, sessionFor(config.sessionKey, doc.id, Date.now()), {
                         httpOnly: true, secure: process.env.NODE_ENV === 'production',

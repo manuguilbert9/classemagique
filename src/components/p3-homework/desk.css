@@ -99,7 +99,7 @@
 .p3-blocks i,.p3-cards i,.p3-dots i { display:block }
 .p3-blocks .p3-square { width:62px; height:62px; border:1px solid #16743f; background-color:#d6f1dc;
   background-image:linear-gradient(to right,#468860 1px,transparent 1px),linear-gradient(to bottom,#468860 1px,transparent 1px); background-size:10% 10% }
-.p3-blocks .p3-bar { width:11px; height:91px; border:1px solid #a72533; background:repeating-linear-gradient(#a72533 0 1px,#fde3e8 1px 9px) }
+.p3-blocks .p3-bar,.p3-deal .p3-bar { width:11px; height:91px; border:1px solid #a72533; background:repeating-linear-gradient(#a72533 0 1px,#fde3e8 1px 9px) }
 .p3-blocks .p3-units,.p3-cards { display:grid; gap:5px; grid-template-columns:repeat(5,max-content) }
 .p3-blocks .p3-units i { height:14px; width:14px; border:2px solid #14599c; background:#d8eaff }
 .p3-cards i,.p3-grid20 i { width:clamp(19px,5.4cqi,28px); height:clamp(27px,7cqi,40px); border:2px solid #30567d; border-radius:4px; background:#cee8fd }
@@ -169,3 +169,45 @@
   .p3-desk .p3-visual .p3-token { font-size:.96rem; padding-inline:.25rem }
 }
 @media (prefers-reduced-motion:reduce) { .p3-desk button { transition:none } }
+
+/* Collections, échanges et tickets de la boutique */
+.p3-desk .p3-stock {display:grid;gap:4px;width:min(100%,32rem);margin-inline:auto;align-items:stretch}
+.p3-stock>div {display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:8px;
+  padding:.55rem .1rem;border:1px solid #9cadbb;border-top:4px solid currentColor;border-radius:8px;
+  background:#fff;color:#5a6070;font-weight:bold}
+.p3-stock>div[data-place="2"] {color:#116e45}
+.p3-stock>div[data-place="1"] {color:#ae2331}
+.p3-stock>div[data-place="0"] {color:#145ca7}
+.p3-stock strong {font-size:clamp(.75rem,3.8cqi,1rem);overflow-wrap:anywhere}
+.p3-stock>div {min-width:0}
+@container (max-width:305px) {.p3-stock>div[data-place="3"] ~ div strong, .p3-stock>div[data-place="3"] strong {font-size:.65rem}}
+.p3-stock>div>b {font-size:1.35rem}
+.p3-material {display:flex;align-items:center;align-content:center;justify-content:center;gap:4px;flex-wrap:wrap;max-width:100%;min-height:44px}
+.p3-material i {display:block;width:13px;height:13px;border:1.6px solid currentColor;background:#dfedff}
+.p3-material.mat-cube {max-width:min(86px,100%)}
+.p3-material.mat-bar i {width:9px;height:53px;background:repeating-linear-gradient(0deg,#fce0e3 0px 4px,currentColor 4px 5px)}
+.p3-material.mat-plate i,.p3-material.mat-box i {width:32px;height:32px;
+  border-width:1px;background:repeating-linear-gradient(90deg,transparent 0px 2px,currentColor 2px 3px),
+             repeating-linear-gradient(0deg,#e1f4ec 0px 2px,currentColor 2px 3px)}
+.p3-material.mat-box i {height:29px;width:29px;box-shadow:2px 2px #757e90,4px 4px white,6px 6px #757e90;margin:0 6px 6px 0}
+.p3-material .p3-note-euro,.p3-material .p3-single-euro {display:grid;place-items:center;min-width:2.5rem;min-height:1.45rem;border:3px double #24674f;background:#e4f7ef;color:#143c33;border-radius:4px;font-size:.81rem}
+.p3-material .p3-single-euro {min-width:1.65rem;min-height:1.65rem;border-radius:50%;border-color:#855826;color:#4a351b;background:#ffefb6}
+.p3-desk :is(.p3-deal,.p3-ticket) {display:grid;gap:1rem;width:min(100%,31rem);justify-items:center}
+.p3-deal .p3-equation {display:flex;align-items:center;justify-content:center;gap:1em;font-size:clamp(1.05rem,5cqi,1.52rem)}
+.p3-deal .p3-equation b {background:#fff;padding:.45em .6em;border:1px solid #6889a1;border-radius:8px}
+.p3-deal .p3-gamecards {max-width:178px;display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.p3-gamecards span {background:#fff6e2;border:2px solid #8e6335;border-radius:4px;width:24px;height:32px}
+.p3-desk .p3-complement {display:grid;grid-template-columns:1fr 1fr;width:min(100%,28rem);gap:5px}
+.p3-complement>div:not(.p3-counton) {display:grid;gap:4px;align-content:center;border:2px solid #637e99;background:white;border-radius:6px;padding:8px;font-size:clamp(.96rem,3.8cqi,1.22rem)}
+.p3-complement>div:first-child,.p3-complement>div:last-child {grid-column:span 2}
+.p3-complement>div:nth-child(3){border-style:dashed;background:#fff7d9}
+.p3-complement strong {font-size:1.4rem}
+.p3-complement .p3-counton {display:grid;justify-items:center;gap:9px;margin-top:8px}
+.p3-counton .p3-row>span {background:white;border:1px solid #92aabc;padding:2px 6px;border-radius:6px}
+.p3-desk .p3-ticket {width:min(100%,23rem);padding:clamp(.55rem,3.5cqi,1.2rem);background:white;border:1px solid #7590a6;border-radius:8px;
+ font-size:clamp(.95rem,4cqi,1.2rem)}
+.p3-ticket>div {display:flex;align-items:center;width:100%;gap:8px;flex-wrap:wrap}
+.p3-ticket>div b:last-child {margin-left:auto}
+.p3-ticket .p3-line {border-top:2px dashed #82999f;padding-top:10px}
+.p3-desk .p3-sticker {gap:6px;min-width:4rem;padding:6px 8px}
+.p3-sticker[aria-pressed=true] {text-decoration:line-through 2px}

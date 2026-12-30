@@ -61,6 +61,9 @@ function fixture(time=now){
     ...shared,zod,'next/server':{NextResponse:{json:(body,options)=>({body,...options})}},
     '@/services/students':{getStudentById:async id=>{calls.push(id);return student}},
     '@/lib/p3-session':session,'@/lib/tablet/model':model,
+    '@/services/p3-training':{getTabletTraining:async id=>id===student.id ? [
+      {lesson:{week:15,title:'Les objets',activities:[{code:'F1',title:'Le livre'}]}}
+    ] : 'unknown'},
     '@/services/scores-server':{persistResult,getScoresForUser:async()=>[
       {skill:'deux-actions',createdAt:new Date(time).toISOString()},
       {skill:'coded-path',createdAt:new Date(time-day).toISOString()},
@@ -95,11 +98,18 @@ test('Tablette · projection minimale, sélection exacte et expiration de la cop
   assert.match(response.headers['Cache-Control'],/no-store/);
   const {snapshot}=response.body;
   assert(!JSON.stringify(snapshot).includes('privé'));
-  assert.equal(JSON.stringify(snapshot.period),JSON.stringify(selection));
-  assert.deepEqual([...snapshot.student.misEnAvant],['deux-actions']);
-  assert.deepEqual([...snapshot.completed],['deux-actions']);
-  assert.deepEqual(Object.keys(snapshot.student.levels),['coded-path']);
-  assert(model.runsInClassroom('coded-path',snapshot.period));
+  assert.deepEqual([...snapshot.period.activities],[]);
+  assert.deepEqual([...snapshot.student.misEnAvant],[]);
+  assert.deepEqual([...snapshot.completed],[]);
+  assert.deepEqual(Object.keys(snapshot.student.levels),[]);
+  assert(!model.runsInClassroom('coded-path',snapshot.period));
+  assert.equal(snapshot.training[0].lesson.title,'Les objets');
+  const valid=patch=>model.validSnapshot({...snapshot,...patch},student.id,now);
+  assert(!valid({training:undefined}));
+  assert(!valid({training:[{...snapshot.training[0],roster:[]}]}));
+  assert(!valid({training:[{lesson:{week:15,activities:[{reserve:true}]}}]}));
+  assert(!valid({training:[...snapshot.training,{lesson:{week:16,activities:[]}}]}));
+  assert(!valid({period:selection}));
   assert(!model.runsInClassroom('phrase-image',snapshot.period));
   assert(model.saveSnapshot('appareil',snapshot));
   assert(model.readSnapshot('appareil',student.id));

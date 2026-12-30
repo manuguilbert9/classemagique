@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { getPendingResults, retryResults, subscribeResults } from '@/lib/result-outbox';
 import { PROFILE_KEY, readSnapshot, saveSnapshot, validSnapshot, type Snapshot } from '@/lib/tablet/model';
 import { prepareClassroom } from '@/lib/tablet/cache';
-import { needsPictures, picturesPresent, preparePictures } from '@/lib/tablet/pictures';
-import { prepareSeries } from '@/lib/tablet/series';
 import { OnlineOnly, RejectedAccount, SessionRequired, sendResult, syncProfile } from '@/lib/tablet/transport';
 
 type Issue = 'login' | 'network' | 'online-only' | 'blocked' | null;
@@ -29,7 +27,7 @@ function entry() {
 
 export function useClassroom() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [pictures, setPictures] = useState(false);
+  const [restart, setRestart] = useState(0);
   const [connected, setConnected] = useState(false);
   const [prepared, setPrepared] = useState(false);
   const [issue, setIssue] = useState<Issue>(null);
@@ -67,9 +65,6 @@ export function useClassroom() {
     const userId = id;
     let stopped = false;
     let latest = local;
-    if (local && needsPictures(local)) {
-      void picturesPresent().then(ok => { if (!stopped) setPictures(ok); }).catch(() => {});
-    }
     let busy = false;
     let requested = false;
     let lastContact = 0;
@@ -83,7 +78,13 @@ export function useClassroom() {
     const unsubscribe = subscribeResults(() => render(n => n + 1));
 
     function view() {
-      if (stopped || activity.current) return;
+      if (stopped) return;
+      if (activity.current) {
+        if (!block && validSnapshot(latest, userId, Date.now())) return;
+        activity.current = '';
+        setSkill('');
+        setRestart(n => n+1);
+      }
       if (block) {
         setSnapshot(null);
         setPrepared(false);
@@ -107,12 +108,10 @@ export function useClassroom() {
       if (installing || stopped || block) return;
       installing = true;
       try {
-        const [updated, illustrated] = await Promise.all([
-          prepareClassroom(), preparePictures(data), prepareSeries(data),
-        ]);
+        // Les supports des ateliers sont inclus dans la sélection de l’élève.
+        const updated = await prepareClassroom();
         if (stopped) return;
-        setPictures(illustrated);
-        lastInstall = needsPictures(data) && !illustrated ? 0 : Date.now();
+        lastInstall = Date.now();
         nextBuild = updated;
         if (latest && !block && saveSnapshot(device, latest)) {
           setPrepared(true);
@@ -194,6 +193,7 @@ export function useClassroom() {
       if (activity.current) {
         activity.current = '';
         setSkill('');
+        setRestart(n => n+1);
         leave.current();
         window.scrollTo(0,0);
       }
@@ -236,5 +236,5 @@ export function useClassroom() {
       document.removeEventListener('visibilitychange', resume);
     };
   }, []);
-  return {snapshot, connected, prepared, pictures, issue, cacheFailed, skill, navigate, retry: () => refresh.current()};
+  return {snapshot, connected, prepared, restart, issue, cacheFailed, skill, navigate, retry: () => refresh.current()};
 }

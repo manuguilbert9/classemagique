@@ -1,15 +1,15 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Upload, Download, Loader2, AlertTriangle, ListCollapse, Settings, Wrench, Sparkles, Trash2, Clock, Save, Archive, ArchiveRestore, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Upload, Download, Loader2, AlertTriangle, ListCollapse, Settings, Wrench, Sparkles, Trash2, Clock, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { exportAllData, importAllData } from '@/services/database';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { getGloballyEnabledSkills, setGloballyEnabledSkills, getCurrentSchoolYear, setCurrentSchoolYear, getChatSettings, setChatSettings, type ChatSettings, setArchivedSkills } from '@/services/teacher';
-import { skills, allSkillCategories, SkillLevel } from '@/lib/skills';
+import { getCurrentSchoolYear, setCurrentSchoolYear, getChatSettings, setChatSettings, type ChatSettings } from '@/services/teacher';
+import { skills } from '@/lib/skills';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -178,239 +178,20 @@ function GeneralSettingsManager() {
     );
 }
 
-function ExercisesManager({ archivedSkills }: { archivedSkills: Record<string, boolean> }) {
-    const [enabledSkills, setEnabledSkills] = useState<Record<string, boolean>>({});
-    const [isLoading, setIsLoading] = useState(true);
-    const [isArchiveOpen, setIsArchiveOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const { toast } = useToast();
-
-    useEffect(() => {
-        getGloballyEnabledSkills().then(skills => {
-            setEnabledSkills(skills);
-            setIsLoading(false);
-        });
-    }, []);
-
-    const handleToggleSkill = useCallback(async (skillSlug: string, isEnabled: boolean) => {
-        const newEnabledSkills = { ...enabledSkills, [skillSlug]: isEnabled };
-        setEnabledSkills(newEnabledSkills);
-        const result = await setGloballyEnabledSkills(newEnabledSkills);
-
-        if (result.success) {
-            // Propagate change to all students
-            const students = await getStudents();
-            for (const student of students) {
-                const studentEnabledSkills = student.enabledSkills || {};
-                await updateStudent(student.id, { enabledSkills: { ...studentEnabledSkills, [skillSlug]: isEnabled } });
-            }
-            toast({
-                title: 'Réglage sauvegardé',
-                description: `L'exercice a été ${isEnabled ? 'activé' : 'désactivé'} pour tous les élèves.`,
-            });
-        } else {
-            toast({
-                variant: 'destructive',
-                title: 'Erreur',
-                description: 'Impossible de sauvegarder le réglage global.'
-            });
-            // Revert UI on failure
-            setEnabledSkills(prev => ({ ...prev, [skillSlug]: !isEnabled }));
-        }
-    }, [enabledSkills, toast]);
-
-    const toggleAll = async (enable: boolean) => {
-        const newEnabledSkills: Record<string, boolean> = {};
-        skills.forEach(skill => {
-            // Only toggle if not archived
-            if (!archivedSkills[skill.slug]) {
-                newEnabledSkills[skill.slug] = enable;
-            } else {
-                // Keep existing state for archived skills
-                newEnabledSkills[skill.slug] = enabledSkills[skill.slug] ?? false;
-            }
-        });
-
-        setEnabledSkills(newEnabledSkills);
-        await setGloballyEnabledSkills(newEnabledSkills);
-
-        const students = await getStudents();
-        for (const student of students) {
-            await updateStudent(student.id, { enabledSkills: newEnabledSkills });
-        }
-
-        toast({
-            title: 'Réglages sauvegardés',
-            description: `Tous les exercices actifs ont été ${enable ? 'activés' : 'désactivés'} pour tous les élèves.`,
-        });
-    };
-
-    const handleToggleArchive = async (skillSlug: string, archive: boolean) => {
-        const newArchivedSkills = { ...archivedSkills, [skillSlug]: archive };
-        const result = await setArchivedSkills(newArchivedSkills);
-
-        if (result.success) {
-            toast({
-                title: archive ? 'Exercice archivé' : 'Exercice restauré',
-                description: archive ? "L'exercice a été déplacé dans les archives." : "L'exercice est de nouveau disponible.",
-            });
-        } else {
-            toast({ variant: 'destructive', title: 'Erreur', description: "Impossible de modifier l'état d'archivage." });
-        }
-    };
-
-    const skillsByCategory = useMemo(() => {
-        const grouped: Record<string, typeof skills> = {};
-        const archivedGrouped: Record<string, typeof skills> = {};
-
-        allSkillCategories.forEach(cat => {
-            grouped[cat] = [];
-            archivedGrouped[cat] = [];
-        });
-
-        skills.forEach(skill => {
-            if (searchQuery && !skill.name.toLowerCase().includes(searchQuery.toLowerCase()) && !skill.category.toLowerCase().includes(searchQuery.toLowerCase())) {
-                return;
-            }
-
-            if (archivedSkills[skill.slug]) {
-                if (archivedGrouped[skill.category]) {
-                    archivedGrouped[skill.category].push(skill);
-                }
-            } else {
-                if (grouped[skill.category]) {
-                    grouped[skill.category].push(skill);
-                }
-            }
-        });
-        return { active: grouped, archived: archivedGrouped };
-    }, [archivedSkills, searchQuery]);
-
-
-    if (isLoading) {
-        return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>Gestion des Exercices (Global)</CardTitle>
-                </CardHeader>
-                <CardContent className="flex justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                </CardContent>
-            </Card>
-        )
-    }
-
+function ArchivedExercises() {
+    const count = skills.filter(skill => !skill.isTool).length;
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Gestion des Exercices (Global)</CardTitle>
-                <CardDescription>Activez ou désactivez des exercices pour <span className="font-bold">tous les élèves</span>. Cette action mettra à jour le profil de chaque élève pour refléter ce choix.</CardDescription>
+                <CardTitle>Archives des exercices</CardTitle>
+                <CardDescription>
+                    Les {count} exercices antérieurs sont rangés dans les archives. Le cahier personnel reste disponible.
+                    Les anciens réglages sont conservés sans effet sur la sélection de P3.
+                </CardDescription>
             </CardHeader>
-            <CardContent>
-                <div className="flex items-center gap-4 mb-4">
-                    <Button onClick={() => toggleAll(true)} variant="outline" size="sm">Tout activer</Button>
-                    <Button onClick={() => toggleAll(false)} variant="outline" size="sm">Tout désactiver</Button>
-                    <div className="relative flex-1 max-w-sm ml-auto">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            type="search"
-                            placeholder="Rechercher un exercice..."
-                            className="pl-9"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                    </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {allSkillCategories.map(category => {
-                        const skillsInCategory = skillsByCategory.active[category];
-                        if (skillsInCategory.length === 0) return null;
-
-                        return (
-                            <div key={category} className="space-y-3">
-                                <h3 className="font-semibold text-md border-b pb-2">{category}</h3>
-                                <div className="space-y-2">
-                                    {skillsInCategory.map(skill => (
-                                        <div key={skill.slug} className="flex items-center justify-between p-2 bg-background rounded-lg group">
-                                            <div className="flex items-center gap-2">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-6 w-6 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                                                    onClick={() => handleToggleArchive(skill.slug, true)}
-                                                    title="Archiver l'exercice"
-                                                >
-                                                    <Archive className="h-4 w-4" />
-                                                </Button>
-                                                <Label htmlFor={`global-skill-${skill.slug}`} className="text-sm font-medium cursor-pointer">
-                                                    {skill.name}
-                                                </Label>
-                                            </div>
-                                            <Switch
-                                                id={`global-skill-${skill.slug}`}
-                                                checked={enabledSkills[skill.slug] ?? false}
-                                                onCheckedChange={(checked) => handleToggleSkill(skill.slug, checked)}
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-
-                {/* Archives Drawer */}
-                <div className="mt-8 border-t pt-4">
-                    <Button
-                        variant="ghost"
-                        className="w-full flex justify-between items-center text-muted-foreground hover:text-foreground"
-                        onClick={() => setIsArchiveOpen(!isArchiveOpen)}
-                    >
-                        <span className="flex items-center gap-2">
-                            <Archive className="h-4 w-4" />
-                            Exercices Archivés
-                        </span>
-                        {isArchiveOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                    </Button>
-
-                    {isArchiveOpen && (
-                        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 bg-muted/30 p-4 rounded-lg">
-                            {allSkillCategories.map(category => {
-                                const skillsInCategory = skillsByCategory.archived[category];
-                                if (skillsInCategory.length === 0) return null;
-
-                                return (
-                                    <div key={category} className="space-y-3">
-                                        <h3 className="font-semibold text-md border-b pb-2 text-muted-foreground">{category}</h3>
-                                        <div className="space-y-2">
-                                            {skillsInCategory.map(skill => (
-                                                <div key={skill.slug} className="flex items-center justify-between p-2 bg-background/50 rounded-lg opacity-75">
-                                                    <Label className="text-sm font-medium text-muted-foreground">
-                                                        {skill.name}
-                                                    </Label>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 text-xs"
-                                                        onClick={() => handleToggleArchive(skill.slug, false)}
-                                                    >
-                                                        <ArchiveRestore className="h-3 w-3 mr-1" />
-                                                        Restaurer
-                                                    </Button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                            {Object.values(skillsByCategory.archived).every(arr => arr.length === 0) && (
-                                <p className="col-span-full text-center text-sm text-muted-foreground py-4">
-                                    Aucun exercice archivé.
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </div>
+            <CardContent className="flex flex-wrap gap-3">
+                <Button asChild><a href="/en-classe">Choisir les entraînements de P3</a></Button>
+                <Button asChild variant="outline"><a href="/archives">Consulter les archives</a></Button>
             </CardContent>
         </Card>
     );
@@ -536,7 +317,7 @@ function MaintenanceManager({ onDataRefresh }: { onDataRefresh: () => void }) {
     );
 }
 
-export function DatabaseManager({ onDataRefresh, archivedSkills = {} }: { onDataRefresh: () => void, archivedSkills?: Record<string, boolean> }) {
+export function DatabaseManager({ onDataRefresh }: { onDataRefresh: () => void }) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [isImportAlertOpen, setIsImportAlertOpen] = useState(false);
@@ -623,7 +404,7 @@ export function DatabaseManager({ onDataRefresh, archivedSkills = {} }: { onData
         <div className="space-y-8">
             <GeneralSettingsManager />
             <ChatSettingsManager />
-            <ExercisesManager archivedSkills={archivedSkills} />
+            <ArchivedExercises />
             <MaintenanceManager onDataRefresh={onDataRefresh} />
             <Card>
                 <CardHeader>

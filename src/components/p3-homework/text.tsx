@@ -65,10 +65,13 @@ export function Model({word}:{word:Word}) {
   return <div className="p3-model" style={{fontSize}}><span><Text s={word.text}/></span>{type==='double' && <Hand word={word}/>}</div>;
 }
 
-export function Listen({s}:{s:string}) {
+export function Listen({s,alternative=false}:{s:string;alternative?:boolean}) {
   const [fallback,setFallback] = useState(false);
   useEffect(() => {
     setFallback(false);
+    // Initialiser le catalogue avant le premier appui. Les productions de
+    // l’élève ne sont à lire que par une voix locale.
+    window.speechSynthesis?.getVoices();
     return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
   },[s]);
   function read() {
@@ -77,12 +80,12 @@ export function Listen({s}:{s:string}) {
     synth.cancel();
     const voices=synth.getVoices();
     const local=voices.find(v=>v.localService && v.lang.toLowerCase().startsWith('fr'));
-    if (!local && voices.length) return setFallback(true);
+    if (!local) return setFallback(true);
     const spoken = s.replace(/(\d+) c\b/g,'$1 centimes').replaceAll('×',' fois ').replaceAll('−',' moins ')
       .replaceAll('+',' plus ').replaceAll('=',' égale ').replaceAll('•',', ');
     const msg = new SpeechSynthesisUtterance(spoken===spoken.toUpperCase() ? spoken.toLowerCase() : spoken);
     msg.lang='fr-FR';
-    if (local) msg.voice=local;
+    msg.voice=local;
     msg.rate=0.86;
     msg.onerror=e=>{ if (!['canceled','interrupted'].includes(e.error)) setFallback(true); };
     setFallback(false);
@@ -91,5 +94,9 @@ export function Listen({s}:{s:string}) {
   return <div className="p3-listen">
     <button type="button" onClick={read}><Volume2 aria-hidden="true" size={21}/><Text s="Écouter"/></button>
     {fallback && <span role="status"><Text s="La voix est indisponible. Tu peux lire avec quelqu’un."/></span>}
+    {alternative && fallback && <details>
+      <summary><Text s="À lire à deux"/></summary>
+      <strong><Text s={s}/></strong>
+    </details>}
   </div>;
 }

@@ -28,7 +28,7 @@ const pangolin = Pangolin({
 
 export const metadata: Metadata = {
   title: 'Classe Magique',
-  description: 'Des exercices amusants et engageants pour développer vos compétences !',
+  description: 'Les entraînements de la semaine, le cahier et les devoirs de la classe.',
 };
 
 export default function RootLayout({

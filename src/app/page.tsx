@@ -13,7 +13,8 @@ import {
   KeyRound,
   User,
   Loader2,
-  BookHeart,
+  NotebookPen,
+  Archive,
   BarChart3,
   Sparkles,
 } from 'lucide-react';
@@ -31,13 +32,13 @@ import { usePeriod } from '@/context/period-context';
 import { PageLoading } from '@/components/layout/states';
 import { cn } from '@/lib/utils';
 
-/** Les quatre portes d'entrée de l'application, dans l'ordre où on s'en sert. */
+/** Les outils personnels restent à part du catalogue archivé. */
 const DESTINATIONS = [
   {
     href: '/en-classe',
     icon: <Users />,
-    title: 'En classe',
-    description: 'Mes exercices du jour et mes outils.',
+    title: 'Mes entraînements',
+    description: 'En classe, je prépare ma fiche.',
     chip: 'bg-orange text-white',
     glow: 'hover:border-orange',
   },
@@ -50,18 +51,18 @@ const DESTINATIONS = [
     glow: 'hover:border-yellow',
   },
   {
-    href: '/story-box',
-    icon: <BookHeart />,
-    title: 'Boîte à histoires',
-    description: 'Inventer et lire mes propres histoires.',
+    href: '/exercise/writing-notebook',
+    icon: <NotebookPen />,
+    title: 'Mon cahier',
+    description: 'Écrire et retrouver mes textes.',
     chip: 'bg-pink text-white',
     glow: 'hover:border-pink',
   },
   {
     href: '/results',
     icon: <BarChart3 />,
-    title: 'Mes progrès',
-    description: 'Voir tout le chemin déjà parcouru.',
+    title: 'Mon historique',
+    description: 'Retrouver mes anciens résultats.',
     chip: 'bg-blue text-white',
     glow: 'hover:border-blue',
   },
@@ -197,6 +198,7 @@ export default function ModeSelectionPage() {
                 <AvatarFallback>{student.name.charAt(0)}</AvatarFallback>
               </Avatar>
             )}
+            {period===null && <PillLink href="/archives" icon={Archive}>Archives</PillLink>}
             <PillLink href="/teacher/login" icon={School}>Enseignant</PillLink>
             <PillButton icon={LogOut} onClick={handleLogout}>Déconnexion</PillButton>
           </>
@@ -204,7 +206,7 @@ export default function ModeSelectionPage() {
       />
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {DESTINATIONS.filter(item => period === null || item.href !== '/story-box').map((destination) => (
+        {DESTINATIONS.filter(item => period === null || item.href !== '/exercise/writing-notebook' || period?.activities.includes('writing-notebook')).map((destination) => (
           <Link
             key={destination.href}
             href={destination.href}
@@ -224,7 +226,7 @@ export default function ModeSelectionPage() {
             </span>
             <span className="min-w-0">
               <span className="block font-headline text-2xl leading-tight sm:text-3xl">{destination.title}</span>
-              <span className="mt-1 block text-sm text-muted-foreground sm:text-base">{period && destination.href === '/en-classe' ? 'Mes activités de la période.' : destination.description}</span>
+              <span className="mt-1 block text-sm text-muted-foreground sm:text-base">{destination.description}</span>
             </span>
             <ArrowRight className="ml-auto hidden h-6 w-6 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 sm:block" />
           </Link>

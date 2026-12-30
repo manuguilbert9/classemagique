@@ -186,7 +186,7 @@ export default function DevoirsPage() {
   const [previewDate,setPreviewDate]=useState('');
   const [pupils,setPupils]=useState<Student[]>([]);
   const [pupilsError,setPupilsError]=useState(false);
-  const viewer=student?homeworkViewer(student,previewStudentId):{canPreview:false,studentId:'',readOnly:false};
+  const viewer=student && period===null?homeworkViewer(student,previewStudentId):{canPreview:false,studentId:student?.id??'',readOnly:false};
   const viewedStudent=viewer.readOnly?pupils.find(p=>p.id===viewer.studentId):student;
   const targetKey = JSON.stringify([viewedStudent?.id, viewedStudent?.groupId]);
   const [loadedKey, setLoadedKey] = useState('');

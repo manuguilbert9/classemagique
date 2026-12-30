@@ -2,11 +2,11 @@
 
 'use client';
 
-import { useState, FormEvent, useMemo, ChangeEvent } from 'react';
+import { useState, FormEvent, ChangeEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Loader2, UserPlus, Pencil, Trash2, Camera, Archive, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Loader2, UserPlus, Pencil, Trash2, Camera, Archive } from 'lucide-react';
 import { createStudent, type Student, updateStudent, deleteStudent, uploadStudentPhoto } from '@/services/students';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -23,19 +23,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { User } from 'lucide-react';
 
-const skillLevels: { value: SkillLevel, label: string }[] = [
-    { value: 'A', label: 'A - Maternelle' },
-    { value: 'B', label: 'B - CP/CE1' },
-    { value: 'C', label: 'C - CE2/CM1' },
-    { value: 'D', label: 'D - CM2/6ème' },
-];
-
 interface StudentManagerProps {
     students: Student[];
-    archivedSkills?: Record<string, boolean>;
 }
 
-export function StudentManager({ students, archivedSkills = {} }: StudentManagerProps) {
+export function StudentManager({ students }: StudentManagerProps) {
     const { toast } = useToast();
     const [newStudentName, setNewStudentName] = useState('');
     const [newStudentCode, setNewStudentCode] = useState('');
@@ -50,10 +42,7 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
     const [isUploading, setIsUploading] = useState(false);
     const [editedLevels, setEditedLevels] = useState<Record<string, SkillLevel>>({});
     const [editedNiveaux, setEditedNiveaux] = useState<Partial<Record<SkillCategory, NiveauScolaire>>>({});
-    const [editedEnabledSkills, setEditedEnabledSkills] = useState<Record<string, boolean>>({});
     const [isUpdating, setIsUpdating] = useState(false);
-    const [isArchiveOpen, setIsArchiveOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
 
 
     const handleCreateStudent = async (e: FormEvent) => {
@@ -97,13 +86,6 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
         setEditedLevels(student.levels || {});
         setEditedNiveaux(student.niveauxParDomaine || {});
 
-        if (student.enabledSkills) {
-            setEditedEnabledSkills(student.enabledSkills);
-        } else {
-            const allEnabled: Record<string, boolean> = {};
-            availableSkills.forEach(skill => allEnabled[skill.slug] = true);
-            setEditedEnabledSkills(allEnabled);
-        }
     };
 
     const closeEditModal = () => {
@@ -143,7 +125,6 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
             photoURL: editedPhotoURL,
             showPhoto: editedShowPhoto,
             levels: editedLevels,
-            enabledSkills: editedEnabledSkills,
         });
 
         if (result.success) {
@@ -166,47 +147,12 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
 
     /**
      * Renseigner le niveau d'un domaine règle d'un coup la difficulté de tous ses
-     * exercices. Chaque exercice reste modifiable ensuite, pour déroger au cas par cas.
+     * exercices historiques. Le programme P3 est indépendant.
      */
     const handleNiveauDomaineChange = (domaine: SkillCategory, niveau: NiveauScolaire) => {
         setEditedNiveaux(prev => ({ ...prev, [domaine]: niveau }));
         setEditedLevels(prev => ({ ...prev, ...difficultesDuDomaine(domaine, niveau) }));
     };
-
-    const handleLevelChange = (skillSlug: string, level: SkillLevel) => {
-        setEditedLevels(prev => ({ ...prev, [skillSlug]: level }));
-    };
-
-    const handleEnabledSkillChange = (skillSlug: string, isEnabled: boolean) => {
-        setEditedEnabledSkills(prev => ({ ...prev, [skillSlug]: isEnabled }));
-    };
-
-    const skillsByCategory = useMemo(() => {
-        const grouped: Record<string, typeof availableSkills> = {};
-        const archivedGrouped: Record<string, typeof availableSkills> = {};
-
-        allSkillCategories.forEach(cat => {
-            grouped[cat] = [];
-            archivedGrouped[cat] = [];
-        });
-
-        availableSkills.forEach(skill => {
-            if (searchQuery && !skill.name.toLowerCase().includes(searchQuery.toLowerCase()) && !skill.category.toLowerCase().includes(searchQuery.toLowerCase())) {
-                return;
-            }
-
-            if (archivedSkills[skill.slug]) {
-                if (archivedGrouped[skill.category]) {
-                    archivedGrouped[skill.category].push(skill);
-                }
-            } else {
-                if (grouped[skill.category]) {
-                    grouped[skill.category].push(skill);
-                }
-            }
-        });
-        return { active: grouped, archived: archivedGrouped };
-    }, [archivedSkills, searchQuery]);
 
     return (
         <>
@@ -256,7 +202,7 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
                                             <TableHead className="w-16"></TableHead>
                                             <TableHead>Prénom</TableHead>
                                             <TableHead>Code Secret</TableHead>
-                                            <TableHead>Niveaux Variables</TableHead>
+                                            <TableHead>Anciens réglages</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -375,8 +321,7 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
                                 <div className="border-b pb-2 mb-4">
                                     <h3 className="font-semibold">Niveau scolaire par domaine</h3>
                                     <p className="text-xs text-muted-foreground">
-                                        Renseigner un domaine règle d&apos;un coup la difficulté de tous ses exercices,
-                                        et sert à programmer les devoirs. Chaque exercice reste modifiable ci-dessous.
+                                        Ces réglages concernent les anciens exercices. La sélection individuelle de P3 se prépare dans les entraînements.
                                     </p>
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -410,157 +355,21 @@ export function StudentManager({ students, archivedSkills = {} }: StudentManager
                                 </div>
                             </div>
 
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between border-b pb-2 mb-4">
-                                    <h3 className="font-semibold">Exercices et Niveaux</h3>
-                                    <div className="relative w-64">
-                                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                        <Input
-                                            type="search"
-                                            placeholder="Rechercher..."
-                                            className="pl-9 h-9"
-                                            value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
-                                        />
-                                    </div>
-                                </div>
-                                {allSkillCategories.map(category => {
-                                    const skillsInCategory = skillsByCategory.active[category];
-                                    if (!skillsInCategory || skillsInCategory.length === 0) return null;
-                                    return (
-                                        <div key={category} className="space-y-2">
-                                            <h4 className="font-medium text-sm text-muted-foreground">{category}</h4>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 rounded-lg bg-secondary/30 p-3">
-                                                {skillsInCategory.map(skill => {
-                                                    const isEnabled = editedEnabledSkills[skill.slug] ?? false;
-                                                    const currentLevel = editedLevels[skill.slug];
-
-                                                    return (
-                                                        <div key={skill.slug} className="flex flex-col gap-1.5 p-2 bg-card rounded-md shadow-sm">
-                                                            <Label className="text-xs font-medium leading-tight line-clamp-2" title={skill.name}>
-                                                                {skill.name}
-                                                            </Label>
-                                                            {!skill.isFixedLevel && !skill.progressionLabel ? (
-                                                                <Select
-                                                                    value={isEnabled ? (currentLevel || 'B') : 'off'}
-                                                                    onValueChange={(value) => {
-                                                                        if (value === 'off') {
-                                                                            handleEnabledSkillChange(skill.slug, false);
-                                                                        } else {
-                                                                            handleEnabledSkillChange(skill.slug, true);
-                                                                            handleLevelChange(skill.slug, value as SkillLevel);
-                                                                        }
-                                                                    }}
-                                                                >
-                                                                    <SelectTrigger className="w-full h-8 text-xs">
-                                                                        <SelectValue placeholder="Désactivé" />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem value="off" className="text-muted-foreground">Désactivé</SelectItem>
-                                                                        {(skill.allowedLevels || ['A', 'B', 'C', 'D']).map(level => (
-                                                                            <SelectItem key={level} value={level}>Niveau {level}</SelectItem>
-                                                                        ))}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            ) : (
-                                                                <div className="flex items-center gap-2">
-                                                                    <Badge variant="outline" className="flex-1 whitespace-normal text-center justify-center min-h-8 text-xs">{skill.progressionLabel ?? `Niveau ${skill.pedagogicalLevel ?? skill.isFixedLevel}`}</Badge>
-                                                                    <Switch
-                                                                        checked={isEnabled}
-                                                                        onCheckedChange={(checked) => handleEnabledSkillChange(skill.slug, checked)}
-                                                                        className="scale-75"
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
+                            <details className="rounded-xl border p-4">
+                                <summary className="cursor-pointer font-semibold">
+                                    <Archive className="mr-2 inline h-4 w-4" />
+                                    Exercices archivés
+                                </summary>
+                                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                                    {availableSkills.filter(skill => !skill.isTool).map(skill => (
+                                        <div key={skill.slug} className="flex justify-between gap-2 border-b p-2 text-sm">
+                                            <span>{skill.name}</span>
+                                            <span>{editingStudent?.enabledSkills?.[skill.slug] === false
+                                                ? 'Désactivé' : (editedLevels[skill.slug] || '—')}</span>
                                         </div>
-                                    )
-                                })}
-
-                                {/* Archived Skills Drawer */}
-                                <div className="mt-8 border-t pt-4">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        className="w-full flex justify-between items-center text-muted-foreground hover:text-foreground"
-                                        onClick={() => setIsArchiveOpen(!isArchiveOpen)}
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <Archive className="h-4 w-4" />
-                                            Exercices Archivés
-                                        </span>
-                                        {isArchiveOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                                    </Button>
-
-                                    {isArchiveOpen && (
-                                        <div className="mt-4 space-y-6 bg-muted/30 p-4 rounded-lg">
-                                            {allSkillCategories.map(category => {
-                                                const skillsInCategory = skillsByCategory.archived[category];
-                                                if (!skillsInCategory || skillsInCategory.length === 0) return null;
-                                                return (
-                                                    <div key={category} className="space-y-2">
-                                                        <h4 className="font-medium text-sm text-muted-foreground">{category}</h4>
-                                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 rounded-lg">
-                                                            {skillsInCategory.map(skill => {
-                                                                const isEnabled = editedEnabledSkills[skill.slug] ?? false;
-                                                                const currentLevel = editedLevels[skill.slug];
-
-                                                                return (
-                                                                    <div key={skill.slug} className="flex flex-col gap-1.5 p-2 bg-background/50 rounded-md shadow-sm opacity-75">
-                                                                        <Label className="text-xs font-medium leading-tight line-clamp-2 text-muted-foreground" title={skill.name}>
-                                                                            {skill.name}
-                                                                        </Label>
-                                                                        {!skill.isFixedLevel && !skill.progressionLabel ? (
-                                                                            <Select
-                                                                                value={isEnabled ? (currentLevel || 'B') : 'off'}
-                                                                                onValueChange={(value) => {
-                                                                                    if (value === 'off') {
-                                                                                        handleEnabledSkillChange(skill.slug, false);
-                                                                                    } else {
-                                                                                        handleEnabledSkillChange(skill.slug, true);
-                                                                                        handleLevelChange(skill.slug, value as SkillLevel);
-                                                                                    }
-                                                                                }}
-                                                                            >
-                                                                                <SelectTrigger className="w-full h-8 text-xs">
-                                                                                    <SelectValue placeholder="Désactivé" />
-                                                                                </SelectTrigger>
-                                                                                <SelectContent>
-                                                                                    <SelectItem value="off" className="text-muted-foreground">Désactivé</SelectItem>
-                                                                                    {(skill.allowedLevels || ['A', 'B', 'C', 'D']).map(level => (
-                                                                                        <SelectItem key={level} value={level}>Niveau {level}</SelectItem>
-                                                                                    ))}
-                                                                                </SelectContent>
-                                                                            </Select>
-                                                                        ) : (
-                                                                            <div className="flex items-center gap-2">
-                                                                                <Badge variant="outline" className="flex-1 whitespace-normal text-center justify-center min-h-8 text-xs">{skill.progressionLabel ?? `Niveau ${skill.pedagogicalLevel ?? skill.isFixedLevel}`}</Badge>
-                                                                                <Switch
-                                                                                    checked={isEnabled}
-                                                                                    onCheckedChange={(checked) => handleEnabledSkillChange(skill.slug, checked)}
-                                                                                    className="scale-75"
-                                                                                />
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                );
-                                                            })}
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                            {Object.values(skillsByCategory.archived).every(arr => arr.length === 0) && (
-                                                <p className="text-center text-sm text-muted-foreground py-2">
-                                                    Aucun exercice archivé.
-                                                </p>
-                                            )}
-                                        </div>
-                                    )}
+                                    ))}
                                 </div>
-                            </div>
+                            </details>
                         </div>
                     </ScrollArea>
                     <DialogFooter>

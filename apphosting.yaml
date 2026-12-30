@@ -14,3 +14,16 @@ env:
     secret: classemagique-devoirs-p3-2027
     availability:
       - RUNTIME
+
+  - variable: CLASSE_MAGIQUE_ATELIERS_P3_1
+    secret: classemagique-ateliers-p3-2027-1
+    availability:
+      - RUNTIME
+  - variable: CLASSE_MAGIQUE_ATELIERS_P3_2
+    secret: classemagique-ateliers-p3-2027-2
+    availability:
+      - RUNTIME
+  - variable: CLASSE_MAGIQUE_ATELIERS_P3_3
+    secret: classemagique-ateliers-p3-2027-3
+    availability:
+      - RUNTIME

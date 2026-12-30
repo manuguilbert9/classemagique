@@ -4,6 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Calculation } from '@/lib/p3-homework';
 import { Text } from './text';
+import { Bill, Complement, Deal, Receipt, Stock } from './shop';
 
 const count = (n:number) => Array.from({length:n},(_,i)=>i);
 const ink = ['#626772','#197141','#AE2331','#145CA7'];
@@ -45,7 +46,7 @@ function money(n:number) {
 function time(t:number) {
   return Math.floor(t/60)+' h '+String(t%60).padStart(2,'0');
 }
-function ClockFace({at}:{at:number}) {
+export function ClockFace({at}:{at:number}) {
   const short=(at%720)*.5,long=(at%60)*6;
   return <svg className="p3-clock" viewBox="0 0 160 160" role="img"
     aria-label={'Petite aiguille '+(at%60 ? 'entre '+Math.floor(at/60)+' et '+(Math.floor(at/60)+1) : 'sur '+Math.floor(at/60))+', grande aiguille sur '+(at%60/5 || 12)}>
@@ -81,6 +82,11 @@ function Product({item,step}:{item:Calculation;step:number}) {
 export function Visual({item,step,large=false}:{item:Calculation;step:number;large?:boolean}) {
   const v=item.visual;
   switch (v.kind) {
+    case 'stock':return <Stock counts={v.counts}/>;
+    case 'deal':return <Deal v={v} step={step}/>;
+    case 'complement':return <Complement v={v}/>;
+    case 'receipt':return <Receipt v={v}/>;
+    case 'orderBill':return <Bill v={v}/>;
     case 'blocks':return <WithBlocks key={step} initial={v.value} delta={v.delta} step={step} hide={!!v.signFirst && !step}/>;
     case 'sets':
       return <div className={'p3-sets p3-'+v.layout+(large?' p3-large':'')}>
@@ -118,6 +124,6 @@ export function Visual({item,step,large=false}:{item:Calculation;step:number;lar
       {v.times.length>2 && <b>{i?'B':'A'}</b>}<span>{time(v.times[2*i])}</span><ArrowRight aria-hidden/><span>{time(v.times[2*i+1])}</span>
     </Row>)}</>;
     case 'product':return <Product item={item} step={step}/>;
-    case 'band':return <div className="p3-band">{count(21).map(i=><span key={i} className={i===v.start?'here':''}>{i}</span>)}</div>;
+    case 'band':return <>{v.euros && <strong>{v.start} € + {v.add} €</strong>}<div className="p3-band">{count(21).map(i=><span key={i} className={i===v.start?'here':''}>{i}</span>)}</div></>;
   }
 }

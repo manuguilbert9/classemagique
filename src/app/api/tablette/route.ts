@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getStudentById } from '@/services/students';
-import { getScoresForUser, persistResult } from '@/services/scores-server';
+import { persistResult } from '@/services/scores-server';
+import { getTabletTraining } from '@/services/p3-training';
 import { inP3, parseP3Config, resolveP3, canOpen } from '@/lib/p3-selection';
 import { SESSION_COOKIE, sessionIsCurrent } from '@/lib/p3-session';
 import { parisDate } from '@/lib/homework-period';
-import { exercicesAdaptesAuxNiveaux } from '@/lib/mise-en-avant';
 import { getSkillBySlug } from '@/lib/skills';
 import { PROTOCOL, schoolProfile, type Snapshot } from '@/lib/tablet/model';
 import type { Payload } from '@/lib/result-outbox';
@@ -60,7 +60,6 @@ export async function POST(request: NextRequest) {
   if (!token || !sessionIsCurrent(config.sessionKey, userId, token, now)) return reply({}, 401);
   if (userId === config.teacher) return reply({}, 403);
   const day = parisDate(new Date(now));
-  const period = inP3(day) ? resolveP3(config, userId) : null;
 
   if (input.action === 'score') {
     const parsed = score.safeParse(input.data);
@@ -79,17 +78,16 @@ export async function POST(request: NextRequest) {
 
   const student = await getStudentById(userId);
   if (!student || student.id !== userId) return reply({}, 503);
-  let featured = student.misEnAvant ?? (period ? [] : Object.keys(student.enabledSkills ?? {}).filter(slug => student.enabledSkills?.[slug]));
-  if (!period && student.misEnAvantUpdatedAt !== day &&
-      Number(new Intl.DateTimeFormat('fr-FR',{hour:'2-digit', timeZone:'Europe/Paris', hourCycle:'h23'}).format(now)) >= 17) {
-    const adapted = exercicesAdaptesAuxNiveaux(student.niveauxParDomaine);
-    if (adapted.length) featured = adapted;
-  }
-  const scores = input.progressDay === day ? [] : await getScoresForUser(student.id);
-  const completed = scores.filter(item => canOpen(period, item.skill) && parisDate(new Date(item.createdAt)) === day);
+  // Les lots de l’ancien catalogue servent seulement à terminer la transmission
+  // des résultats hors ligne. Aucune ancienne sélection ne rouvre un exercice.
+  const training = inP3(day) ? await getTabletTraining(userId) : 'outside';
+  if (training === 'reconnect') return reply({}, 401);
+  if (training === 'unavailable' || training === 'future') return reply({}, 503);
+  const closed = {activities: []};
   const snapshot: Snapshot = {
     protocol: PROTOCOL, day, received: now, expires: Number(token.split('.')[0]),
-    student:schoolProfile(student, featured, period), period, completed:[...new Set(completed.map(item => item.skill))],
+    student:schoolProfile(student, [], closed),
+    period: inP3(day) ? closed : null, completed: [], training,
   };
   return reply({snapshot});
 }

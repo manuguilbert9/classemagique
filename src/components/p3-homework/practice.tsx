@@ -99,7 +99,9 @@ export function Solve({item,cards,busy,finish,last}:{item:Calculation;cards:bool
   const [showHint,setShowHint]=useState(false);
   const [review,setReview]=useState(false);
   const [example,setExample]=useState(!!item.example);
-  const q=item.steps[step],valid=sameAnswer(input,q.answer);
+  const q=item.steps[step];
+  const valid=sameAnswer(input,q.answer) || (!!q.unit && /^\d+$/.test(q.answer) &&
+    /^\d+$/u.test(input.trim()) && Number(input)===Number(q.answer));
   const worked=review || (checked && valid);
   const end=step===item.steps.length-1;
   function next() {

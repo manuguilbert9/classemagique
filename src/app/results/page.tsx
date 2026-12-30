@@ -108,19 +108,13 @@ export default function ResultsPage() {
         return <NotConnected>Connecte-toi pour voir tes progrès.</NotConnected>;
     }
 
-    /** Le nombre d'exercices faits aujourd'hui : le premier chiffre que l'élève cherche. */
-    const totalDuJour = scoresForDay.length;
 
     return (
         <PageShell>
             <PageBanner
                 icon={<BarChart3 />}
-                title="Mes progrès"
-                subtitle={
-                    totalDuJour > 0
-                        ? `Déjà ${totalDuJour} exercice${totalDuJour > 1 ? 's' : ''} aujourd'hui, ${student.name} !`
-                        : `Ton travail jour après jour, ${student.name}.`
-                }
+                title="Mon historique"
+                subtitle="Tes anciens résultats. Les nouveaux entraînements sont sans note."
                 actions={
                     <>
                         <PillLink href="/en-classe" icon={Sparkles}>En classe</PillLink>
