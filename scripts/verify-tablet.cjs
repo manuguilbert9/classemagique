@@ -11,7 +11,7 @@ const catalogMode = process.argv.includes('--catalogue');
 const now = Date.parse(catalogMode?'2026-12-10T09:00:00Z':'2027-01-08T10:00:00Z');
 function course(week){
   return {
-    palette:[], oneLine:true, type:'script', mathFirst:false,
+    palette:[], oneLine:true, type:'double', mathFirst:false,
     lesson:{week,title:'Ateliers de la semaine '+week,dates:week===15?'4 au 8 janvier':'11 au 15 janvier',
       activities:[
         {code:'F1',title:'Un seul mot',example:'Maya lit.',steps:[
@@ -192,7 +192,19 @@ async function run(){
       assert.equal(await page.locator('button[data-area=M]').count(),0);
       await open('O1');
       await page.locator('[data-action=hide-word]').waitFor();
-      console.log('Retrait d’un atelier conservé après une actualisation incomplète.');
+      // Le modèle en cursive doit rester disponible même si la première
+      // ouverture d'un mot survient hors ligne, après un redémarrage complet.
+      const font=await page.locator('.p3-hand').first().evaluate(async el=>{
+        const family=getComputedStyle(el).fontFamily.split(',')[0].trim();
+        const loaded=await document.fonts.load('400 32px '+family,'elle lit');
+        return {family,loaded:loaded.length,ready:loaded.every(f=>f.status==='loaded'),
+          twice:el.closest('.p3-model').firstElementChild.innerText===el.innerText};
+      });
+      assert.match(font.family,/marelle/i);
+      assert(font.loaded>0&&font.ready&&font.twice,JSON.stringify(font));
+      const binary=fs.readFileSync('public/fonts/marelle-baton.woff2');
+      assert(cache.list.some(p=>p.endsWith('.woff2') && binary.equals(fs.readFileSync(path.join('.next',p.slice(7))))));
+      console.log('Retrait d’un atelier conservé. Script et cursive Marelle disponibles sans réseau.');
     }
     await page.goto('about:blank');
     await page.goto(origin+'/tablette#liaison='+randomUUID());

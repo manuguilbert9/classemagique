@@ -11,6 +11,17 @@ const andika = localFont({
   display: 'swap',
 });
 
+// Même ressource versionnée sur App Hosting et dans la copie hors ligne de la tablette.
+// Le fichier d’origine et sa licence sont sous public/fonts.
+const marelle = localFont({
+  src: '../../public/fonts/marelle-baton.woff2',
+  variable: '--font-marelle',
+  weight: '400',
+  display: 'swap',
+  adjustFontFallback: false,
+  preload: false,
+});
+
 const monof = localFont({
   src: '../../public/fonts/monof55.ttf',
   variable: '--font-monof',
@@ -37,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${andika.variable} ${monof.variable} ${pangolin.variable}`}>
+    <html lang="fr" className={`${andika.variable} ${marelle.variable} ${monof.variable} ${pangolin.variable}`}>
       <body className="font-body antialiased">
         <ClientProviders>
           {children}

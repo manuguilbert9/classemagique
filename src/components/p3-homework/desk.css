@@ -1,3 +1,5 @@
+/* Les aperçus autonomes intègrent P3Marelle dans leur fichier HTML.
+   Dans l’application, next/font fournit --font-marelle et la feuille de style versionnée. */
 @font-face {
   font-family: P3Marelle;
   src: url('/fonts/marelle-baton.woff2') format('woff2');
@@ -73,7 +75,7 @@
   width:100%; min-height:3.3em; font-weight:500; line-height:2.55; gap:clamp(.8rem,6cqi,2.4rem); padding:.25em;
   flex-wrap:nowrap; border-block:1px solid #ccdce9; white-space:pre;
 }
-.p3-hand { font-family:P3Marelle,cursive; font-weight:400; font-feature-settings:'calt','clig','liga','rlig','dlig';
+.p3-hand { font-family:var(--font-marelle,P3Marelle),cursive; font-weight:400; font-feature-settings:'calt','clig','liga','rlig','dlig';
   font-size:1.02em; line-height:2.6; display:inline-block; position:relative; white-space:pre }
 .p3-desk .p3-muted { font-weight:400; color:#50647a; font-size:1.1rem; min-height:96px }
 .p3-desk .p3-answer { align-items:end; max-width:100%; row-gap:.9rem }
