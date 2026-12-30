@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useContext, useState } from 'react';
-import { Archive, Home, School } from 'lucide-react';
+import { Archive, ArrowLeft, School } from 'lucide-react';
 import { skills } from '@/lib/skills';
 import { usePeriod } from '@/context/period-context';
 import { UserContext } from '@/context/user-context';
@@ -49,8 +49,8 @@ export default function Archives() {
         subtitle={catalog.length + ' exercices conservés pour consultation.'}
         actions={
           <>
-            <PillLink icon={Home} href="/">
-              Accueil
+            <PillLink icon={ArrowLeft} href="/teacher/dashboard#archives">
+              Espace enseignant
             </PillLink>
             <PillLink icon={School} href="/en-classe">
               Ateliers P3

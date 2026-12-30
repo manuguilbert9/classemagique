@@ -12,7 +12,7 @@ export function SnowEffect() {
 
     useEffect(() => {
         if (theme !== 'christmas') return;
-        if ((pathname?.startsWith('/exercise/') || pathname==='/en-classe' || pathname==='/devoirs')) return;
+        if ((pathname?.startsWith('/teacher/') || pathname?.startsWith('/exercise/') || pathname==='/en-classe' || pathname==='/devoirs')) return;
 
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -98,7 +98,7 @@ export function SnowEffect() {
     }, [theme, pathname]);
 
     if (theme !== 'christmas') return null;
-    if ((pathname?.startsWith('/exercise/') || pathname==='/en-classe' || pathname==='/devoirs')) return null;
+    if ((pathname?.startsWith('/teacher/') || pathname?.startsWith('/exercise/') || pathname==='/en-classe' || pathname==='/devoirs')) return null;
 
     return (
         <canvas

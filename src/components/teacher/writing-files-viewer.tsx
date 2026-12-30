@@ -22,7 +22,9 @@ export function WritingFilesViewer({ nodes }: WritingFilesViewerProps) {
         const pathOf = (node: FsNode): string => {
             const segments: string[] = [];
             let cursor: FsNode | undefined = node.parentId ? byId.get(node.parentId) : undefined;
-            while (cursor) {
+            const seen = new Set([node.id]);
+            while (cursor && !seen.has(cursor.id)) {
+                seen.add(cursor.id);
                 segments.unshift(cursor.name);
                 cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined;
             }
@@ -49,7 +51,7 @@ export function WritingFilesViewer({ nodes }: WritingFilesViewerProps) {
                                 <FileText className="h-4 w-4 text-sky-500" /> {node.name}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                {path} · modifié le {format(new Date(node.updatedAt), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
+                                {path} · modifié le {Number.isFinite(Date.parse(node.updatedAt)) ? format(new Date(node.updatedAt), "d MMMM yyyy 'à' HH:mm", { locale: fr }) : 'date inconnue'}
                             </span>
                         </div>
                     </AccordionTrigger>

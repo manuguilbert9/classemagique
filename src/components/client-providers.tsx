@@ -11,19 +11,26 @@ import { ThemeProvider } from '@/context/theme-context';
 import { SnowEffect } from '@/components/theme/snow-effect';
 
 export function ClientProviders({ children }: { children: React.ReactNode }) {
-  const tablet = usePathname() === '/tablette';
+  const pathname = usePathname();
+  const tablet = pathname === '/tablette';
+  const teacher = pathname.startsWith('/teacher/');
   return (
     <ErrorBoundary>
       <ThemeProvider>
         <SnowEffect />
-        {tablet ? <>{children}<Toaster /></> : <UserProvider>
-          <PeriodProvider>
-            <ChatProvider>
-              {children}
+        {tablet ? (
+          <>
+            {children}
+            <Toaster />
+          </>
+        ) : (
+          <UserProvider>
+            <PeriodProvider>
+              {teacher ? children : <ChatProvider>{children}</ChatProvider>}
               <Toaster />
-            </ChatProvider>
-          </PeriodProvider>
-        </UserProvider>}
+            </PeriodProvider>
+          </UserProvider>
+        )}
       </ThemeProvider>
     </ErrorBoundary>
   );

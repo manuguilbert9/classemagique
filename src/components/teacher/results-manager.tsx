@@ -103,12 +103,15 @@ export function ResultsManager({ students, allScores: sourceScores, allHomeworkR
     
     return (
         <div className="space-y-8">
-            <label>Périmètre des résultats <select value={scope} onChange={e=>setScope(e.target.value)}><option value="all">Classe et devoirs</option><option value="classroom">En classe (et anciens résultats sans contexte)</option><option value="homework">Devoirs</option></select></label>
-            <ReportGenerator students={students} allScores={allScores} />
+            <label className="tc-field tc-report-filter">Résultats à afficher<select value={scope} onChange={e=>setScope(e.target.value)}><option value="all">Classe et devoirs</option><option value="classroom">En classe et résultats sans contexte</option><option value="homework">Devoirs</option></select></label>
+            <details className="tc-surface tc-fold">
+                <summary>Préparer un bilan</summary>
+                <ReportGenerator students={students} allScores={allScores} />
+            </details>
             <Card>
                 <CardHeader>
-                    <CardTitle>Résultats Détaillés par Élève</CardTitle>
-                    <CardDescription>Consultez les graphiques de progression et les résultats pour chaque élève. Les élèves les plus actifs apparaissent en premier.</CardDescription>
+                    <CardTitle>Résultats par élève</CardTitle>
+                    <CardDescription>Choisis un prénom pour voir le détail.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {sortedStudents.length > 0 ? (

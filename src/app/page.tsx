@@ -199,7 +199,7 @@ export default function ModeSelectionPage() {
               </Avatar>
             )}
             {period===null && <PillLink href="/archives" icon={Archive}>Archives</PillLink>}
-            <PillLink href="/teacher/login" icon={School}>Enseignant</PillLink>
+            <PillLink href={period === null ? "/teacher/dashboard" : "/teacher/login"} icon={School}>{period === null ? "Espace enseignant" : "Enseignant"}</PillLink>
             <PillButton icon={LogOut} onClick={handleLogout}>Déconnexion</PillButton>
           </>
         }

@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Upload, Download, Loader2, AlertTriangle, ListCollapse, Settings, Wrench, Sparkles, Trash2, Clock, Save } from 'lucide-react';
+import { Upload, Download, Loader2, AlertTriangle, Settings, Wrench, Sparkles, Trash2, Clock, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { exportAllData, importAllData } from '@/services/database';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -20,7 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group';
 
 const DAYS_OF_WEEK = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
-function ChatSettingsManager() {
+export function ChatSettingsManager() {
     const [settings, setSettings] = useState<ChatSettings>({
         enabled: true,
         days: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'],
@@ -59,7 +59,7 @@ function ChatSettingsManager() {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Clock /> Réglages du Chat</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Clock /> Horaires de la messagerie</CardTitle>
                 </CardHeader>
                 <CardContent className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></CardContent>
             </Card>
@@ -69,19 +69,19 @@ function ChatSettingsManager() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Clock /> Réglages du Chat</CardTitle>
-                <CardDescription>Définissez quand les élèves peuvent utiliser la messagerie.</CardDescription>
+                <CardTitle className="flex items-center gap-2"><Clock /> Horaires de la messagerie</CardTitle>
+                <CardDescription>Choisis les jours et les heures d’ouverture.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
                 <div className="flex items-center space-x-2">
                     <Switch id="chat-enabled" checked={settings.enabled} onCheckedChange={(checked) => setSettings(prev => ({ ...prev, enabled: checked }))} />
-                    <Label htmlFor="chat-enabled">Activer le chat pour les élèves</Label>
+                    <Label htmlFor="chat-enabled">Activer la messagerie</Label>
                 </div>
                 <div className="space-y-2">
                     <Label>Jours actifs</Label>
                     <ToggleGroup type="multiple" value={settings.days} onValueChange={(days) => setSettings(prev => ({ ...prev, days: days }))} className="flex-wrap justify-start gap-1">
                         {DAYS_OF_WEEK.map(day => (
-                            <ToggleGroupItem key={day} value={day} aria-label={day} variant="outline">{day.substring(0, 3)}</ToggleGroupItem>
+                            <ToggleGroupItem key={day} value={day} aria-label={day} variant="outline" className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{day.substring(0, 3)}</ToggleGroupItem>
                         ))}
                     </ToggleGroup>
                 </div>
@@ -98,7 +98,7 @@ function ChatSettingsManager() {
                 <div>
                     <Button onClick={handleSave} disabled={isLoading}>
                         {isLoading ? <Loader2 className="animate-spin mr-2" /> : <Save className="mr-2" />}
-                        Enregistrer les réglages du chat
+                        Enregistrer les horaires
                     </Button>
                 </div>
             </CardContent>
@@ -106,7 +106,7 @@ function ChatSettingsManager() {
     );
 }
 
-function GeneralSettingsManager() {
+export function GeneralSettingsManager() {
     const [schoolYear, setSchoolYear] = useState<string>('');
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
@@ -142,7 +142,7 @@ function GeneralSettingsManager() {
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Settings /> Réglages Généraux</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Settings /> Calendrier</CardTitle>
                 </CardHeader>
                 <CardContent className="flex justify-center p-8">
                     <Loader2 className="h-8 w-8 animate-spin" />
@@ -154,7 +154,7 @@ function GeneralSettingsManager() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Settings /> Réglages Généraux</CardTitle>
+                <CardTitle className="flex items-center gap-2"><Settings /> Calendrier</CardTitle>
             </CardHeader>
             <CardContent>
                 <div className="max-w-xs space-y-2">
@@ -178,26 +178,7 @@ function GeneralSettingsManager() {
     );
 }
 
-function ArchivedExercises() {
-    const count = skills.filter(skill => !skill.isTool).length;
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Archives des exercices</CardTitle>
-                <CardDescription>
-                    Les {count} exercices antérieurs sont rangés dans les archives. Le cahier personnel reste disponible.
-                    Les anciens réglages sont conservés sans effet sur la sélection de P3.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-                <Button asChild><a href="/en-classe">Choisir les entraînements de P3</a></Button>
-                <Button asChild variant="outline"><a href="/archives">Consulter les archives</a></Button>
-            </CardContent>
-        </Card>
-    );
-}
-
-function MaintenanceManager({ onDataRefresh }: { onDataRefresh: () => void }) {
+export function MaintenanceManager({ onDataRefresh }: { onDataRefresh: () => void }) {
     const { toast } = useToast();
     const [isSyncing, setIsSyncing] = useState(false);
     const [isCleaning, setIsCleaning] = useState(false);
@@ -270,9 +251,9 @@ function MaintenanceManager({ onDataRefresh }: { onDataRefresh: () => void }) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Maintenance et Nettoyage</CardTitle>
+                <CardTitle>Vérifier les anciennes données</CardTitle>
                 <CardDescription>
-                    Utilisez ces outils pour assurer la cohérence et l'intégrité des données de l'application.
+                    Ces actions portent sur les niveaux et les scores des anciens exercices.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -402,21 +383,17 @@ export function DatabaseManager({ onDataRefresh }: { onDataRefresh: () => void }
 
     return (
         <div className="space-y-8">
-            <GeneralSettingsManager />
-            <ChatSettingsManager />
-            <ArchivedExercises />
-            <MaintenanceManager onDataRefresh={onDataRefresh} />
             <Card>
                 <CardHeader>
-                    <CardTitle>Sauvegarde et Restauration</CardTitle>
+                    <CardTitle>Sauvegarde partielle</CardTitle>
                     <CardDescription>
-                        Exportez toutes les données de l'application (élèves, scores, etc.) dans un fichier de sauvegarde, ou importez un fichier pour restaurer les données.
+                        Ce fichier contient les comptes, les scores, les cahiers, les paramètres enseignant et les anciens devoirs avec leurs résultats. Les groupes, les parcours et le suivi de P3 en sont exclus.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="flex flex-col gap-4 p-6 rounded-lg bg-secondary/50 items-center">
                         <h3 className="font-semibold text-lg">Exporter les données</h3>
-                        <p className="text-sm text-center text-muted-foreground">Téléchargez un fichier JSON contenant toutes les données actuelles de l'application.</p>
+                        <p className="text-sm text-center text-muted-foreground">Ce fichier JSON contient des données privées et les codes des élèves. Garde-le en lieu sûr.</p>
                         <Button onClick={handleExport} disabled={isLoading} className="mt-2">
                             {isLoading ? <Loader2 className="mr-2 animate-spin" /> : <Download className="mr-2" />}
                             Exporter la sauvegarde
@@ -426,11 +403,9 @@ export function DatabaseManager({ onDataRefresh }: { onDataRefresh: () => void }
                     <div className="flex flex-col gap-4 p-6 rounded-lg bg-destructive/10 items-center border border-destructive/50">
                         <h3 className="font-semibold text-lg text-destructive">Importer des données</h3>
                         <p className="text-sm text-center text-muted-foreground">Restaurer les données depuis un fichier JSON. Attention, cette action est irréversible.</p>
-                        <Button asChild variant="destructive" className="mt-2 cursor-pointer" disabled={isLoading}>
-                            <label htmlFor="import-file">
+                        <Button variant="destructive" className="mt-2 cursor-pointer" disabled={isLoading} onClick={() => document.getElementById("import-file")?.click()}>
                                 {isLoading ? <Loader2 className="mr-2 animate-spin" /> : <Upload className="mr-2" />}
-                                Choisir un fichier...
-                            </label>
+                                Choisir un fichier…
                         </Button>
                         <input id="import-file" type="file" accept=".json" onChange={handleFileSelect} className="hidden" />
                     </div>
@@ -445,7 +420,7 @@ export function DatabaseManager({ onDataRefresh }: { onDataRefresh: () => void }
                             Êtes-vous absolument sûr ?
                         </AlertDialogTitle>
                         <AlertDialogDescription className="py-4">
-                            Cette action est <span className="font-bold">irréversible</span> et va <span className="font-bold text-destructive">supprimer toutes les données actuelles</span> de la base de données (élèves, scores, devoirs, etc.).
+                            Cette action est <span className="font-bold">irréversible</span> et va <span className="font-bold text-destructive">supprimer les données actuelles des collections couvertes</span> (comptes, scores, cahiers, paramètres enseignant, anciens devoirs et résultats).
                             <br /><br />
                             Elles seront remplacées par le contenu du fichier <code className="bg-muted px-1 py-0.5 rounded-sm">{fileToImport?.name}</code>. Êtes-vous certain de vouloir continuer ?
                         </AlertDialogDescription>

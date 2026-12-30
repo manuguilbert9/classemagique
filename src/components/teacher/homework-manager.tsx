@@ -309,20 +309,17 @@ export function HomeworkManager({ students, groups, allHomework, allHomeworkResu
 
   return (
     <div className="space-y-8">
-      <section className="space-y-2 rounded-xl border border-sky-200 bg-sky-50 p-5 text-slate-900">
-        <h2 className="text-xl font-bold">Période 3 · Du 7 janvier au 18 février 2027</h2>
-        <p>Les devoirs sont déjà programmés. Le mardi et le vendredi à 17 h, une nouvelle séance s’ouvre pour le jeudi ou le lundi. Elle reste accessible quatre jours après la date prévue.</p>
-        <p>Avec le compte de M. Manu, choisis un élève puis une date dans « Mes devoirs ». Tu peux consulter les réponses, suspendre une partie ou indiquer un travail sur feuille. Les générateurs ci-dessous ne pilotent pas ces séances.</p>
-        <a className="inline-flex min-h-11 items-center font-semibold underline" href="/devoirs">Ouvrir Mes devoirs</a>
-      </section>
-      <HomeworkPeriodManager students={students} allHomework={allHomework}/>
+      <details className="tc-surface tc-fold">
+        <summary>Ancienne programmation par période</summary>
+        <HomeworkPeriodManager students={students} allHomework={allHomework}/>
+      </details>
       {/* Header with Magic Mode toggle */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gradient-to-r from-primary/10 to-transparent p-6 rounded-2xl border border-primary/20 gap-4">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-3">
-            <CalendarIcon className="text-primary h-6 w-6" /> Gestion des Devoirs
+            <CalendarIcon className="text-primary h-6 w-6" /> Calendrier des archives
           </h2>
-          <p className="text-sm text-muted-foreground">Planifiez les activités et suivez les résultats en un clin d'œil.</p>
+          <p className="text-sm text-muted-foreground">Les modifications ici concernent uniquement les anciens devoirs.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

@@ -72,7 +72,7 @@ export interface Student {
  * @param code The 4-digit code for the student.
  * @returns The newly created student object.
  */
-export async function createStudent(name: string, code: string): Promise<Student> {
+export async function createStudent(name: string, code: string, groupId = ''): Promise<Student> {
     
     // Set default levels for all available skills to 'B'
     const defaultLevels: Record<string, SkillLevel> = {};
@@ -86,6 +86,7 @@ export async function createStudent(name: string, code: string): Promise<Student
     const docRef = await addDoc(collection(db, 'students'), {
         name: name.trim(),
         code: code,
+        ...(groupId ? { groupId } : {}),
         levels: defaultLevels,
         enabledSkills: defaultEnabledSkills,
         hasCustomSchedule: false,
@@ -100,6 +101,7 @@ export async function createStudent(name: string, code: string): Promise<Student
         id: docRef.id,
         name: name.trim(),
         code: code,
+        ...(groupId ? { groupId } : {}),
         levels: defaultLevels,
         enabledSkills: defaultEnabledSkills,
         hasCustomSchedule: false,
